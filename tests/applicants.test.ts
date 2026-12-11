@@ -38,6 +38,11 @@ describe('parseApplicants', () => {
     expect(out.map((x) => x.applyId)).toEqual(['CCCCCCCCCC', 'AAAAAAAAAA'])
     expect(out[0]).toMatchObject({ guardianName: '', phone: '' })
   })
+
+  it('하이픈 없이 적힌 연락처(자동 하이픈 전 신청)도 010-0000-0000 모양으로 맞춘다', () => {
+    const raw = row('2026-10-24 10:00:00', 'DDDDDDDDDD', { name: '장하나', phone: '01098870234', pet: '후추', breed: '고양이' })
+    expect(parseApplicants([raw])[0].phone).toBe('010-9887-0234')
+  })
 })
 
 describe('loadApplicants', () => {

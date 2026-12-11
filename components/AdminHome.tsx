@@ -106,6 +106,7 @@ export function AdminHome({
     <>
       <section className={styles.section}>
         <h2 className={styles.heading}>동의서 보내기</h2>
+        <p className={styles.muted}>서명받을 손님을 고르면 교육미용 동의서 링크를 만들어요.</p>
         {applicants === null ? (
           <p className={styles.muted}>구글 시트를 불러오지 못했어요. 잠시 뒤 새로고침해 주세요.</p>
         ) : (
@@ -138,6 +139,7 @@ export function AdminHome({
 
       <section className={styles.section}>
         <h2 className={styles.heading}>최근 동의서</h2>
+        <p className={styles.muted}>보낸 동의서가 서명됐는지 여기서 확인해요.</p>
         {consents === null ? (
           <p className={styles.muted}>구글 시트를 불러오지 못했어요. 잠시 뒤 새로고침해 주세요.</p>
         ) : consents.length === 0 ? (

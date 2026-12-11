@@ -41,6 +41,12 @@
   font-size: 17px;
 }
 
+/* 버튼 바로 아래 설명 한 줄: 버튼과 붙여 한 덩어리로 읽히게 */
+.action {
+  display: grid;
+  gap: 8px;
+}
+
 /* 검색창: 라벨은 제목보다 작고 흐리게, 칸은 돋보기로 목록 카드와 구분한다 */
 .search {
   display: grid;

@@ -1,6 +1,7 @@
 import { applyForm } from '../forms/apply'
 import { allQuestions } from '../forms/rules'
 import { isSubmissionId } from './id'
+import { formatKoreanPhone } from './phone'
 import { readRange, type SheetsDeps } from './sheets'
 import { sheetHeader } from './sheet-row'
 
@@ -53,7 +54,8 @@ export function parseApplicants(rows: string[][]): Applicant[] {
       applyId: r[1],
       receivedAt: r[0] ?? '',
       guardianName: r[COLS.guardianName] ?? '',
-      phone: r[COLS.phone] ?? '',
+      // 자동 하이픈이 생기기 전 신청은 숫자만 적혀 있다. 화면마다 같은 모양으로 보이게 여기서 맞춘다.
+      phone: formatKoreanPhone((r[COLS.phone] ?? '').trim()),
       petName: r[COLS.petName] ?? '',
       breed: r[COLS.breed] ?? '',
     })

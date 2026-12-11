@@ -149,6 +149,7 @@ export function ChartNew({ applicant, cards, ids }: { applicant: Applicant | nul
   return (
     <div className={styles.screen}>
       <h1 className={styles.title}>차트에 올리기</h1>
+      <p className={styles.text}>이 신청을 어느 반려견 카드에 넣을지 골라 주세요.</p>
       <ul className={styles.list}>
         <li className={styles.item}>
           <span>날짜: {applicant.receivedAt.slice(0, 10)}</span>
