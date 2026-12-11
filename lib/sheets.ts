@@ -1,7 +1,7 @@
 import { JWT } from 'google-auth-library'
 import { serviceAccount, sheetId, sheetsBaseUrl, sheetsFakeToken } from './config'
 
-export type SheetTab = '예약신청' | '검사지' | '동의서'
+export type SheetTab = '예약신청' | '검사지' | '동의서' | '차트'
 
 export interface SheetsDeps {
   fetch?: typeof fetch

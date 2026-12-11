@@ -123,6 +123,11 @@
   font-weight: 600;
 }
 
+/* 메모처럼 줄바꿈을 그대로 보일 글 */
+.preWrap {
+  white-space: pre-wrap;
+}
+
 .muted {
   margin: 0;
   color: var(--ink-soft, var(--ink));
@@ -212,6 +217,13 @@
   word-break: keep-all;
 }
 
-a.secondary {
+a.primary,
+a.secondary,
+a.small {
   text-decoration: none;
+}
+
+a.small {
+  display: inline-flex;
+  align-items: center;
 }

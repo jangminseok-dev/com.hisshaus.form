@@ -1,4 +1,5 @@
 import type { Metadata } from 'next'
+import Link from 'next/link'
 
 import { AdminHome, type ConsentItem } from '../../components/AdminHome'
 import { AdminLogin } from '../../components/AdminLogin'
@@ -55,7 +56,12 @@ export default async function Page() {
   return (
     <div className={styles.screen}>
       <h1 className={styles.title}>관리자 화면</h1>
-      <AdminSurveyLink />
+      <div className={styles.form}>
+        <Link className={styles.primary} href="/admin/chart">
+          손님 차트
+        </Link>
+        <AdminSurveyLink />
+      </div>
       <AdminHome applicants={applicants} consents={consents} resends={resends} />
       <AdminTestMail />
       <form action={logout}>

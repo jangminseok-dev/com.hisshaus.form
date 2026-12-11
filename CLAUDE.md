@@ -41,13 +41,23 @@
 - 사장님 홈(`/admin`)은 `readSession()` 으로 로그인·PIN·홈 중 무엇을 그릴지 고른다. 그 밖의 사장님 화면(`/admin/new`)과 사장님 서버 액션은 로그인·로그아웃·잠금 해제(`login`·`logout`·`unlock`)를 빼고 모두 `requireAdmin()` 을 먼저 부른다(`lib/admin-guard.ts`, 서명된 HttpOnly 쿠키). '이 기기에서 바로 서명'(`startDeviceSign`)은 로그인을 둔 채 쿠키를 잠그고, 잠긴 동안 `requireAdmin` 이 `/admin`(PIN 화면)으로 보낸다. PIN 을 5번 틀리면 로그아웃이다. 잠긴 기기의 서명 완료 화면과 동의서 안내에는 '사장님 화면으로' 길을 둔다(갇히지 않게).
 - e2e 는 진짜 메일을 보내지 않는다. 가짜 메일(`MAIL_FAKE_URL`, `tests/e2e/fake-services.mjs`)만 쓴다.
 
+## 손님 차트
+
+관리자 화면의 반려견 기록 카드(설계 `docs/superpowers/specs/2026-12-11-pet-chart-design.md`, 사장님 사용법은 `docs/OPERATIONS.md` '손님 차트').
+
+- 시트 '차트' 탭은 줄을 붙이기만 하는 기록장이다(카드·신청·신청 뗌·제외·제외 취소·메모·메모 지움, 열은 `lib/chart-store.ts` 의 `CHART_HEADER`). 줄을 고치지 않는다. 메모 고치기·카드 지우기도 줄을 고치는 기능이라 만들지 않는다.
+- 신청과 기록 줄을 합쳐 카드·'새로 온 신청'·'올리지 않은 신청' 을 만드는 규칙(자동 붙임·기억·떼기)은 `lib/chart.ts` 의 `buildChart` 가 단일 출처다. 자동으로 붙는 신청은 줄을 쓰지 않고 읽을 때 정한다. 화면·쓰기 규칙(`lib/chart-admin.ts`)이 따로 합치지 않는다.
+- 같은 전화번호(숫자만)·같은 반려견 이름(앞뒤 공백 뺌)의 카드는 둘이 될 수 없다(`findDuplicate`). 카드를 만드는 세 길(직접 추가·새 카드·두 마리로 나누기) 모두 막는다.
+- 카드 ID·메모 ID 는 서버 화면이 `newSubmissionId()` 로 만들어 폼의 숨은 칸으로 넘긴다(두 번 눌러도 한 줄). 두 마리로 나누기는 서로 다른 ID 둘이다. 메모를 저장하면 `router.refresh()` 로 새 메모 ID 를 받는다.
+- 차트 화면(`/admin/chart`·`/admin/chart/{카드 ID}`·`/admin/chart/new`)과 액션(`app/admin/chart/actions.ts`)은 모두 `requireAdmin()` 을 먼저 부른다. 시트를 못 읽으면 500 이 아니라 '구글 시트를 불러오지 못했어요' 안내다.
+
 ## 폴더
 
 폴더는 아래 아홉 개뿐이다. 새 폴더를 만들지 않는다.
 
 | 폴더 | 내용 |
 |---|---|
-| `app` | 화면(`/`, `/apply`, `/survey`, `/consent`, 사장님 화면 `/admin` 과 그 하위)과 API 경로(`app/api`). 실제 주소는 모두 `/hisshaus` 아래다 |
+| `app` | 화면(`/`, `/apply`, `/survey`, `/consent`, 사장님 화면 `/admin` 과 그 하위 — 손님 차트 `/admin/chart` 포함)과 API 경로(`app/api`). 실제 주소는 모두 `/hisshaus` 아래다 |
 | `components` | 화면 조각, `StepForm`, 필드(`components/fields`) |
 | `forms` | 문항 정의(`apply.ts`, `survey.ts`, 동의서 보호자 정보 `consent.ts`)·형(`types.ts`)·규칙(`rules.ts`) |
 | `content` | 매장 정보(`shop.ts`), 동의서 원본 PDF 둘·장 글(`consent-text.ts`) |
@@ -65,13 +75,13 @@ pnpm test                   # 단위·컴포넌트 (Vitest)
 pnpm exec tsc --noEmit      # 형 검사
 pnpm build                  # 빌드
 pnpm e2e                    # 실제 브라우저 (Playwright). 처음에는 pnpm exec playwright install chromium
-pnpm sheet:header           # 시트 세 탭의 헤더 출력
+pnpm sheet:header           # 시트 네 탭의 헤더 출력
 pnpm survey:link [신청ID]    # 검사지 링크 출력(.env.local 의 SURVEY_LINK_SECRET, 신청 ID 없으면 새로 만든다)
 ```
 
 ## 문서
 
-- 설계: `docs/superpowers/specs/2026-10-23-hisshaus-form-design.md`, 검사지 링크: `docs/superpowers/specs/2026-10-30-survey-link-design.md`, 동의서: `docs/superpowers/specs/2026-11-03-consent-signing-design.md`
+- 설계: `docs/superpowers/specs/2026-10-23-hisshaus-form-design.md`, 검사지 링크: `docs/superpowers/specs/2026-10-30-survey-link-design.md`, 동의서: `docs/superpowers/specs/2026-11-03-consent-signing-design.md`, 손님 차트: `docs/superpowers/specs/2026-12-11-pet-chart-design.md`
 - 문항 원문: `docs/superpowers/specs/2026-10-23-hisshaus-form-questions.md`
-- 구현 계획: `docs/superpowers/plans/2026-10-23-hisshaus-form.md`, 동의서: `docs/superpowers/plans/2026-11-03-consent-signing.md`
+- 구현 계획: `docs/superpowers/plans/2026-10-23-hisshaus-form.md`, 동의서: `docs/superpowers/plans/2026-11-03-consent-signing.md`, 손님 차트: `docs/superpowers/plans/2026-12-12-pet-chart.md`
 - 설정: `docs/SETUP.md`, 비용·운영: `docs/OPERATIONS.md`
