@@ -11,7 +11,7 @@ import styles from './Admin.module.css'
 const LIMIT = { ...OWNER_TEXT_MAX, guardian: GUARDIAN_TEXT_MAX }
 
 /** 링크 복사 버튼. 카카오톡 앱 안 브라우저처럼 복사가 막히면 길게 눌러 복사하라고 안내한다. */
-export function CopyLink({ url, showField = false }: { url: string; showField?: boolean }) {
+export function CopyLink({ url, showField = false, label = '동의서 링크' }: { url: string; showField?: boolean; label?: string }) {
   const [result, setResult] = useState<'' | 'ok' | 'fail'>('')
   async function copy() {
     try {
@@ -28,7 +28,7 @@ export function CopyLink({ url, showField = false }: { url: string; showField?: 
           className={styles.input}
           readOnly
           value={url}
-          aria-label="동의서 링크"
+          aria-label={label}
           onFocus={(e) => e.currentTarget.select()}
         />
       )}

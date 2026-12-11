@@ -7,8 +7,9 @@ import { checkPassword, checkPin, MAX_PIN_FAILS, SESSION_DAYS } from '../../lib/
 import { mailAddress } from '../../lib/config'
 import { cancelConsent, createConsent, resendConsentMail } from '../../lib/consent-admin'
 import { consentIdOf, newConsentId } from '../../lib/consent-link'
-import { isSubmissionId } from '../../lib/id'
+import { isSubmissionId, newSubmissionId } from '../../lib/id'
 import { sendMail } from '../../lib/mail'
+import { surveyUrl } from '../../lib/survey-link'
 
 export type ActionState = { error?: string }
 
@@ -144,5 +145,18 @@ export async function resendConsentMailAction(
     if (e instanceof Error && e.message === 'pdf') return { error: '지금은 PDF 를 다시 만들 수 없어요. 잠시 뒤 다시 눌러 주세요.' }
     if (!isSheetError(e)) throw e
     return { error: '지금은 시트를 읽을 수 없어요. 잠시 뒤 다시 눌러 주세요.' }
+  }
+}
+
+/**
+ * 새 신청 ID 로 검사지 링크를 만든다(`pnpm survey:link` 를 인자 없이 돌린 것과 같다). 슬랙에 링크가 없는 손님(카카오톡으로만 예약)에게
+ * 보낼 것이다. 링크는 손님 한 명에게만 보낸다: 제출하면 닫힌다. 시트·슬랙은 부르지 않는다. 비밀값이 없으면 안내 문구만 돌려준다(로그 없음).
+ */
+export async function createSurveyLinkAction(): Promise<ActionState & { url?: string }> {
+  await requireAdmin()
+  try {
+    return { url: surveyUrl(newSubmissionId()) }
+  } catch {
+    return { error: '링크를 만들지 못했어요. 설정을 확인해 주세요.' }
   }
 }

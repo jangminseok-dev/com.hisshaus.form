@@ -52,6 +52,31 @@ test('메일 시험 보내기를 누르면 결과 문구가 뜨고 시험 메일
   expect(mail[0]).toMatchObject({ to: 'archive@example.invalid', subject: '[히스하우스] 메일 설정 시험' })
 })
 
+test('새 검사지 링크 만들기를 누르면 링크가 나오고, 다시 누르면 다른 링크이며, 그 링크로 검사지가 열린다', async ({ page }) => {
+  await page.goto(ADMIN)
+  await page.getByLabel('비밀번호').fill(E2E_ADMIN_PASSWORD)
+  await page.getByRole('button', { name: '들어가기' }).click()
+  await page.getByRole('button', { name: '새 검사지 링크 만들기' }).click()
+  const field = page.getByLabel('검사지 링크')
+  await expect(field).toHaveValue(/^https:\/\/chagocnote\.com\/hisshaus\/survey\/[A-Za-z0-9]{10}-[0-9a-f]{32}$/)
+  const url = await field.inputValue()
+  await expect(page.getByText('한 손님에게만 보내 주세요. 제출하면 닫혀요.')).toBeVisible()
+
+  // 복사하면 결과가 뜬다(이 브라우저에서 복사가 되든 막히든).
+  await page.getByRole('button', { name: '링크 복사' }).click()
+  await expect(page.getByRole('status')).toHaveText(/복사했어요|길게 눌러 복사해 주세요/)
+
+  // 다시 누르면 다른 링크이고, 앞 링크의 복사 결과는 사라진다(새 링크를 복사한 줄 알고 앞 링크를 붙여 넣지 않게).
+  await page.getByRole('button', { name: '새 검사지 링크 만들기' }).click()
+  await expect(field).not.toHaveValue(url)
+  await expect(page.getByRole('status')).toHaveCount(0)
+
+  // 운영 주소라 경로만 떼어 이 e2e 서버에서 연다. 닫힌 안내·잠긴 안내가 아니라 검사지다.
+  await page.goto(new URL(url).pathname)
+  await expect(page.locator('[data-group]')).toBeVisible()
+  await expect(page.locator('[data-notice]')).toHaveCount(0)
+})
+
 test('신청서를 골라 일반 미용 동의서를 만들면 링크가 나오고 준비 줄이 붙으며, 취소하면 취소 줄이 붙는다', async ({ page, request }) => {
   await resetFake(request)
   await writeApply(page)

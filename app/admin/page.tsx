@@ -2,6 +2,7 @@ import type { Metadata } from 'next'
 
 import { AdminHome, type ConsentItem } from '../../components/AdminHome'
 import { AdminLogin } from '../../components/AdminLogin'
+import { AdminSurveyLink } from '../../components/AdminSurveyLink'
 import { AdminTestMail } from '../../components/AdminTestMail'
 import { AdminUnlock } from '../../components/AdminUnlock'
 import styles from '../../components/Admin.module.css'
@@ -54,6 +55,7 @@ export default async function Page() {
   return (
     <div className={styles.screen}>
       <h1 className={styles.title}>사장님 화면</h1>
+      <AdminSurveyLink />
       <AdminHome applicants={applicants} consents={consents} resends={resends} />
       <AdminTestMail />
       <form action={logout}>

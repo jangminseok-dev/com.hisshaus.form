@@ -27,12 +27,14 @@ vi.mock('next/navigation', () => ({ redirect, RedirectType: { push: 'push', repl
 import {
   cancelConsentAction,
   createConsentAction,
+  createSurveyLinkAction,
   resendConsentMailAction,
   sendTestMail,
   startDeviceSign,
   unlock,
 } from '../app/admin/actions'
 import { consentToken } from '../lib/consent-link'
+import { applyIdOf } from '../lib/survey-link'
 
 const form = (pin: string) => {
   const f = new FormData()
@@ -297,5 +299,35 @@ describe('resendConsentMailAction — 메일 다시 보내기', () => {
     requireAdmin.mockResolvedValue({})
     resendConsentMail.mockRejectedValue(new Error('other'))
     await expect(resendConsentMailAction('AAAAAAAAAA')).rejects.toThrow('other')
+  })
+})
+
+describe('createSurveyLinkAction — 검사지 링크 만들기', () => {
+  const PREFIX = 'https://chagocnote.com/hisshaus/survey/'
+
+  it('로그인(잠금 해제)을 먼저 확인한다', async () => {
+    requireAdmin.mockRejectedValueOnce(new Error('REDIRECT:/admin'))
+    await expect(createSurveyLinkAction()).rejects.toThrow('REDIRECT:/admin')
+  })
+
+  it('누를 때마다 새 신청 ID 로 열리는 링크를 돌려준다', async () => {
+    requireAdmin.mockResolvedValue({})
+    const a = await createSurveyLinkAction()
+    const b = await createSurveyLinkAction()
+    expect(a.url!.startsWith(PREFIX)).toBe(true)
+    const idA = applyIdOf(a.url!.slice(PREFIX.length))
+    const idB = applyIdOf(b.url!.slice(PREFIX.length))
+    expect(idA).not.toBeNull()
+    expect(idB).not.toBeNull()
+    expect(idA).not.toBe(idB)
+  })
+
+  it('비밀값이 없으면 던지지 않고 안내 문구를 돌려주며 로그를 남기지 않는다', async () => {
+    requireAdmin.mockResolvedValue({})
+    vi.stubEnv('SURVEY_LINK_SECRET', '')
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+    expect(await createSurveyLinkAction()).toEqual({ error: '링크를 만들지 못했어요. 설정을 확인해 주세요.' })
+    expect(log).not.toHaveBeenCalled()
+    log.mockRestore()
   })
 })
