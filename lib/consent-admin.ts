@@ -38,7 +38,7 @@ const GUARDIAN_LABEL: Record<keyof GuardianInfo, string> = {
 
 export function validateCreate(input: CreateInput): Record<string, string> {
   const bundle = bundleOf(input.bundle)
-  if (!bundle) return { bundle: '문서 묶음을 골라 주세요' }
+  if (!bundle) return { bundle: '동의서 종류를 골라 주세요' }
   const errors: Record<string, string> = {}
   const text = (key: 'programName' | 'goal' | 'classTime') => {
     if (!bundle.ownerFields.includes(key)) return

@@ -37,7 +37,7 @@ export function ConsentNotice({ kind, device = false }: { kind: 'closed' | 'sign
         </Link>
         {device && (
           <Link className={styles.secondary} href="/admin">
-            사장님 화면으로
+            관리자 화면으로
           </Link>
         )}
       </div>

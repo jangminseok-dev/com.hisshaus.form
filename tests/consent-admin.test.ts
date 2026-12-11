@@ -35,7 +35,7 @@ const base: CreateInput = {
 
 describe('validateCreate', () => {
   it('묶음을 모르면 묶음 오류', () => {
-    expect(validateCreate({ ...base, bundle: 'x' })).toEqual({ bundle: '문서 묶음을 골라 주세요' })
+    expect(validateCreate({ ...base, bundle: 'x' })).toEqual({ bundle: '동의서 종류를 골라 주세요' })
   })
 
   it('묶음별 필수 칸이 비면 그 칸 이름으로 오류를 준다', () => {

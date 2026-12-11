@@ -14,7 +14,7 @@ const BEHAVIOR_PAGES = ['반려견 교육 서약서', '히스하우스 행동수
 async function login(page: Page): Promise<void> {
   await page.goto(ADMIN)
   await page.getByLabel('비밀번호').fill(E2E_ADMIN_PASSWORD)
-  await page.getByRole('button', { name: '들어가기' }).click()
+  await page.getByRole('button', { name: '로그인' }).click()
   await expect(page.getByRole('button', { name: '로그아웃' })).toBeVisible()
 }
 
@@ -42,7 +42,7 @@ async function behaviorLinkFromApply(page: Page, request: APIRequestContext): Pr
 /** 신청서 없이 '일반 미용' 링크를 만든다(보호자가 칸을 다 적는다). */
 async function groomingLinkWithoutApply(page: Page): Promise<string> {
   await login(page)
-  await page.getByRole('link', { name: '신청서 없이 새로 만들기' }).click()
+  await page.getByRole('link', { name: '신청서 없이 동의서 만들기' }).click()
   await page.getByRole('button', { name: '일반 미용', exact: true }).click()
   await page.getByRole('button', { name: '등', exact: true }).click()
   return createLink(page)
@@ -146,11 +146,11 @@ test('신청서로 만든 링크에서 정보를 고치고 세 장에 동의해 
 test('취소한 링크는 열 수 없다고 한다', async ({ page, context }) => {
   const path = await groomingLinkWithoutApply(page)
   const id = /consent\/([A-Za-z0-9]{10})-/.exec(path)![1]
-  await page.getByRole('link', { name: '사장님 화면으로' }).click()
+  await page.getByRole('link', { name: '관리자 화면으로' }).click()
   const card = page.locator(`[data-consent="${id}"]`)
   await card.getByRole('button', { name: '취소' }).click()
   await page.getByRole('button', { name: '취소하기' }).click()
-  await expect(card).toContainText('취소함')
+  await expect(card).toContainText('취소됨')
 
   await context.clearCookies()
   await page.goto(path)

@@ -19,7 +19,7 @@ export async function login(_prev: ActionState, form: FormData): Promise<ActionS
   if (!checkPassword(form.get('password'))) {
     // 비밀번호를 연달아 시도하는 속도를 늦춘다.
     await wait(1000)
-    return { error: '비밀번호가 맞지 않아요' }
+    return { error: '비밀번호가 틀렸어요' }
   }
   await writeSession({ exp: Date.now() + SESSION_DAYS * 24 * 60 * 60 * 1000, locked: false, fails: 0 })
   redirect('/admin')
@@ -46,7 +46,7 @@ export async function unlock(_prev: ActionState, form: FormData): Promise<Action
     redirect('/admin')
   }
   await writeSession({ ...session, fails })
-  return { error: 'PIN 이 맞지 않아요' }
+  return { error: 'PIN 번호가 틀렸어요' }
 }
 
 /** 운영에서 네이버 발송이 되는지 확인하는 시험 메일. 사장님 자기 주소로 보낸다. */
@@ -67,7 +67,7 @@ export async function sendTestMail(): Promise<ActionState & { ok?: boolean }> {
 
 const isSheetError = (e: unknown) => e instanceof Error && e.message === 'sheets'
 
-const SHEET_WRITE_ERROR = '지금은 시트에 쓸 수 없어요. 잠시 뒤 다시 눌러 주세요.'
+const SHEET_WRITE_ERROR = '저장하지 못했어요. 잠시 뒤 다시 눌러 주세요.'
 
 export type CreateState = ActionState & { errors?: Record<string, string>; id?: string; url?: string }
 
@@ -144,7 +144,7 @@ export async function resendConsentMailAction(
     // 그 밖의 예외는 그대로 던져 오류 화면이 뜨게 한다.
     if (e instanceof Error && e.message === 'pdf') return { error: '지금은 PDF 를 다시 만들 수 없어요. 잠시 뒤 다시 눌러 주세요.' }
     if (!isSheetError(e)) throw e
-    return { error: '지금은 시트를 읽을 수 없어요. 잠시 뒤 다시 눌러 주세요.' }
+    return { error: '구글 시트를 불러오지 못했어요. 잠시 뒤 다시 눌러 주세요.' }
   }
 }
 

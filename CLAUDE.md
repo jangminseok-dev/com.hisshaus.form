@@ -37,6 +37,7 @@
 - 한글 글꼴(`pretendard` 패키지의 Pretendard OTF)은 서버가 PDF 안에만 넣는다(foliojs `fontkit` 과 `lib/consent-pdf.ts` 의 이음 코드). 브라우저가 받는 글꼴이 아니다. 원본 PDF 둘과 글꼴은 `next.config.ts` 의 `outputFileTracingIncludes`(`/api/consent`·`/admin`)에 적혀 있다. PDF 를 만드는 경로를 더하면 거기에도 적고, 빌드 뒤 그 경로의 `.next/server/app/**/*.nft.json` 에 세 파일이 있는지 본다.
 - 출처 문구 'ⓒ 어글리독 All rights reserved' 는 서명 화면 맨 아래와 PDF 기록 페이지 맨 아래에만 둔다. 사장님 문서 장 위에는 찍지 않는다.
 - IP 주소는 기록하지 않는다. 서명 기기(User-Agent)는 300자에서 자른다.
+- 화면에 보이는 이름은 '관리자 화면' 이다(사용자 결정 2026-12-11, 문구도 그때 사람들이 흔히 쓰는 말로 고쳤다). 코드·문서는 '사장님 화면' 이라 부른다.
 - 사장님 홈(`/admin`)은 `readSession()` 으로 로그인·PIN·홈 중 무엇을 그릴지 고른다. 그 밖의 사장님 화면(`/admin/new`)과 사장님 서버 액션은 로그인·로그아웃·잠금 해제(`login`·`logout`·`unlock`)를 빼고 모두 `requireAdmin()` 을 먼저 부른다(`lib/admin-guard.ts`, 서명된 HttpOnly 쿠키). '이 기기에서 바로 서명'(`startDeviceSign`)은 로그인을 둔 채 쿠키를 잠그고, 잠긴 동안 `requireAdmin` 이 `/admin`(PIN 화면)으로 보낸다. PIN 을 5번 틀리면 로그아웃이다. 잠긴 기기의 서명 완료 화면과 동의서 안내에는 '사장님 화면으로' 길을 둔다(갇히지 않게).
 - e2e 는 진짜 메일을 보내지 않는다. 가짜 메일(`MAIL_FAKE_URL`, `tests/e2e/fake-services.mjs`)만 쓴다.
 

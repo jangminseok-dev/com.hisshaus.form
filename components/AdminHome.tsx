@@ -13,7 +13,7 @@ export interface ConsentItem {
   id: string
   bundleLabel: string
   guardianName: string
-  status: '서명 대기' | '서명함' | '취소함'
+  status: '서명 전' | '서명 완료' | '취소됨'
   /** 메일 결과 글. 메일 줄이 있을 때만. */
   mail: string | null
   /** 서명했는데 메일 결과에 실패가 있거나 메일 줄이 없으면 '메일 다시 보내기' 를 둔다. */
@@ -69,13 +69,13 @@ export function AdminHome({
       const out = await resendConsentMailAction(id)
       if (out.error) setError(out.error)
       else if (out.result === 'not-signed') setError('서명한 동의서만 다시 보낼 수 있어요.')
-      else if (out.result === 'changed') setError('원본 문서나 시트 기록이 서명 때와 달라 다시 만들 수 없어요.')
+      else if (out.result === 'changed') setError('서명한 뒤 문서나 시트 내용이 바뀌어서 다시 보낼 수 없어요. 개발 담당자에게 알려 주세요.')
       else if (out.result === 'already-sent') {
         setError('')
-        setResent((cur) => ({ ...cur, [id]: '이미 두 통 다 보냈어요.' }))
+        setResent((cur) => ({ ...cur, [id]: '매장용·보호자용 메일 모두 이미 보냈어요.' }))
       } else if (out.result) {
         const sent = (ok: boolean) => (ok ? '보냄' : '실패')
-        const line = `다시 보냈어요: 보관 ${sent(out.result.archive)} · 사본 ${sent(out.result.guardian)}`
+        const line = `다시 보냈어요: 매장용 ${sent(out.result.archive)} · 보호자용 ${sent(out.result.guardian)}`
         setError('')
         setResent((cur) => ({ ...cur, [id]: line }))
       }
@@ -104,13 +104,13 @@ export function AdminHome({
   return (
     <>
       <section className={styles.section}>
-        <h2 className={styles.heading}>신청서에서 만들기</h2>
+        <h2 className={styles.heading}>동의서 보내기</h2>
         {applicants === null ? (
-          <p className={styles.muted}>지금은 시트를 읽을 수 없어요.</p>
+          <p className={styles.muted}>구글 시트를 불러오지 못했어요. 잠시 뒤 새로고침해 주세요.</p>
         ) : (
           <>
             <label className={styles.label} htmlFor="applicant-search">
-              이름이나 연락처로 찾기
+              이름·전화번호 검색
             </label>
             <input
               id="applicant-search"
@@ -120,7 +120,7 @@ export function AdminHome({
               onChange={(e) => setQuery(e.target.value)}
             />
             {shown.length === 0 ? (
-              <p className={styles.muted}>{applicants.length === 0 ? '아직 신청서가 없어요.' : '찾는 신청서가 없어요.'}</p>
+              <p className={styles.muted}>{applicants.length === 0 ? '아직 신청서가 없어요.' : '검색 결과가 없어요.'}</p>
             ) : (
               <ul className={`${styles.list} ${styles.scroll}`}>
                 {shown.slice(0, 100).map((a) => (
@@ -140,14 +140,14 @@ export function AdminHome({
           </>
         )}
         <Link className={styles.secondary} href="/admin/new">
-          신청서 없이 새로 만들기
+          신청서 없이 동의서 만들기
         </Link>
       </section>
 
       <section className={styles.section}>
         <h2 className={styles.heading}>최근 동의서</h2>
         {consents === null ? (
-          <p className={styles.muted}>지금은 시트를 읽을 수 없어요.</p>
+          <p className={styles.muted}>구글 시트를 불러오지 못했어요. 잠시 뒤 새로고침해 주세요.</p>
         ) : consents.length === 0 ? (
           <p className={styles.muted}>아직 만든 동의서가 없어요.</p>
         ) : (
@@ -185,7 +185,7 @@ export function AdminHome({
 
       {resends.length > 0 && (
         <section className={styles.section}>
-          <h2 className={styles.heading}>메일을 다시 보내야 하는 서명</h2>
+          <h2 className={styles.heading}>메일이 안 간 동의서</h2>
           <ul className={styles.list}>
             {resends.map((c) => (
               <li key={c.id} className={styles.item} data-resend={c.id}>
@@ -206,12 +206,12 @@ export function AdminHome({
       {confirming && (
         <div className={styles.backdrop}>
           <div className={styles.dialog} role="dialog" aria-modal="true" aria-label="동의서 취소">
-            <p>이 링크를 취소할까요? 보호자가 더 이상 열 수 없어요.</p>
+            <p>이 동의서를 취소할까요? 취소하면 보호자가 링크를 열 수 없어요.</p>
             <button className={styles.primary} type="button" disabled={pending} onClick={() => cancel(confirming)}>
               취소하기
             </button>
             <button className={styles.secondary} type="button" disabled={pending} onClick={() => setConfirming(null)}>
-              그대로 두기
+              닫기
             </button>
           </div>
         </div>

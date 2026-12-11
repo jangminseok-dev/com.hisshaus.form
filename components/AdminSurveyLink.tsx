@@ -18,7 +18,7 @@ export function AdminSurveyLink() {
         <>
           {/* 링크가 바뀌면 복사 결과를 비운다: 앞 링크의 '복사했어요' 를 보고 새 링크를 복사한 줄 알면 앞 링크를 다른 손님에게 보낸다. */}
           <CopyLink key={state.url} url={state.url} showField label="검사지 링크" />
-          <p className={styles.muted}>한 손님에게만 보내 주세요. 제출하면 닫혀요.</p>
+          <p className={styles.muted}>보호자 한 분께만 보내 주세요. 제출하고 나면 다시 열 수 없어요.</p>
         </>
       )}
       {state.error && (

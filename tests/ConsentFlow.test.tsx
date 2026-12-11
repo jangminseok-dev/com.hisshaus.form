@@ -283,7 +283,7 @@ describe('ConsentFlow', () => {
     expect(screen.getByRole('heading', { name: '서명이 끝났어요' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'PDF 내려받기' })).toBeNull()
     expect(screen.getByText('기기를 사장님께 돌려주세요')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: '사장님 화면으로' }).getAttribute('href')).toMatch(/\/admin$/)
+    expect(screen.getByRole('link', { name: '관리자 화면으로' }).getAttribute('href')).toMatch(/\/admin$/)
   })
 
   it('모든 단계 맨 아래에 출처 문구가 있다', async () => {

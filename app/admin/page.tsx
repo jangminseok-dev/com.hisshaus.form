@@ -13,7 +13,7 @@ import { consentUrl } from '../../lib/consent-link'
 import { type ConsentRecord, loadConsents } from '../../lib/consent-store'
 import { logout } from './actions'
 
-export const metadata: Metadata = { title: '사장님 화면' }
+export const metadata: Metadata = { title: '관리자 화면' }
 export const dynamic = 'force-dynamic'
 // 메일 다시 보내기(서버 액션)가 이 경로에서 시트 읽기·PDF 만들기·메일 두 통을 한다. 함수 시간 제한을 30초로 올린다.
 export const maxDuration = 30
@@ -28,8 +28,8 @@ function toItem(r: ConsentRecord): ConsentItem {
     id: p.id,
     bundleLabel: bundleOf(p.bundle)?.label ?? p.bundle,
     guardianName: r.signed?.guardian.guardianName || p.shown?.guardianName || '신청서 없음',
-    status: r.signed ? '서명함' : r.cancelled ? '취소함' : '서명 대기',
-    mail: r.mail ? `보관 ${r.mail.archive ? '보냄' : '실패'} · 사본 ${r.mail.guardian ? '보냄' : '실패'}` : null,
+    status: r.signed ? '서명 완료' : r.cancelled ? '취소됨' : '서명 전',
+    mail: r.mail ? `매장용 ${r.mail.archive ? '보냄' : '실패'} · 보호자용 ${r.mail.guardian ? '보냄' : '실패'}` : null,
     resend: needsResend(r),
     createdAt: p.createdAt,
     url: waiting ? consentUrl(p.id) : null,
@@ -54,7 +54,7 @@ export default async function Page() {
   const resends = (records ?? []).filter(needsResend).map(toItem)
   return (
     <div className={styles.screen}>
-      <h1 className={styles.title}>사장님 화면</h1>
+      <h1 className={styles.title}>관리자 화면</h1>
       <AdminSurveyLink />
       <AdminHome applicants={applicants} consents={consents} resends={resends} />
       <AdminTestMail />

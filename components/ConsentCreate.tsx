@@ -42,7 +42,7 @@ export function CopyLink({ url, showField = false, label = '동의서 링크' }:
       )}
       {result === 'fail' && (
         <p className={styles.muted} role="status">
-          길게 눌러 복사해 주세요
+          링크를 꾹 눌러서 복사해 주세요
         </p>
       )}
     </div>
@@ -50,7 +50,7 @@ export function CopyLink({ url, showField = false, label = '동의서 링크' }:
 }
 
 /**
- * '이 기기에서 바로 서명'. 누르면 사장님 로그인은 그대로 두고 이 기기를 잠근 뒤 그 동의서의 서명 화면으로 간다.
+ * '이 기기로 바로 서명받기'. 누르면 사장님 로그인은 그대로 두고 이 기기를 잠근 뒤 그 동의서의 서명 화면으로 간다.
  * 잠긴 동안 사장님 화면은 PIN 으로만 다시 열린다. 링크 끝(`{동의서 ID}-{서명}`)을 서버가 다시 확인한다.
  */
 export function SignHere({ url, primary = false }: { url: string; primary?: boolean }) {
@@ -65,7 +65,7 @@ export function SignHere({ url, primary = false }: { url: string; primary?: bool
   return (
     <div className={styles.form}>
       <button className={primary ? styles.primary : styles.small} type="button" disabled={pending} onClick={start}>
-        이 기기에서 바로 서명
+        이 기기로 바로 서명받기
       </button>
       {error && (
         <p className={styles.error} role="alert">
@@ -104,12 +104,12 @@ export function ConsentCreate({ applicant, notFound }: { applicant: Applicant | 
         <p className={styles.text}>아래 링크를 복사해서 보호자에게 카카오톡으로 보내 주세요.</p>
         <CopyLink url={state.url} showField />
         <p className={styles.text}>
-          매장에서 바로 받으려면 아래 버튼을 누르고 이 기기를 보호자에게 건네주세요. 기기가 잠겨서 사장님 화면은 PIN 을 넣어야 다시 열려요.
+          매장에서 바로 서명받으려면 아래 버튼을 누르고 기기를 보호자께 드리세요. 관리자 화면은 잠기고, PIN 번호를 넣어야 다시 열려요.
         </p>
         <SignHere url={state.url} primary />
         <div className={styles.section}>
           <Link className={styles.secondary} href="/admin">
-            사장님 화면으로
+            관리자 화면으로
           </Link>
         </div>
       </div>
@@ -129,7 +129,7 @@ export function ConsentCreate({ applicant, notFound }: { applicant: Applicant | 
       <h1 className={styles.title}>동의서 만들기</h1>
       <p className={styles.text}>
         {applicant
-          ? `${applicant.guardianName} 님 신청서로 만들어요.`
+          ? `${applicant.guardianName} 님 신청서 내용으로 채웠어요.`
           : '신청서 없이 만들어요. 보호자 정보를 비워 두면 보호자가 직접 적어요.'}
       </p>
       {notFound && <p className={styles.muted}>신청서를 찾지 못했어요</p>}
@@ -141,7 +141,7 @@ export function ConsentCreate({ applicant, notFound }: { applicant: Applicant | 
         ))}
 
         <span className={styles.label} id="bundle-label">
-          문서 묶음
+          동의서 종류
         </span>
         <div className={styles.chips} role="group" aria-labelledby="bundle-label">
           {BUNDLES.map((b) => (
@@ -240,7 +240,7 @@ export function ConsentCreate({ applicant, notFound }: { applicant: Applicant | 
         )}
 
         <h2 className={styles.heading}>보호자 정보</h2>
-        <p className={styles.muted}>고치면 고친 값으로 보호자 화면에 보여요.</p>
+        <p className={styles.muted}>여기서 고치면 보호자 서명 화면에도 고친 내용으로 보여요.</p>
         {guardianFields.map(({ key, label }) => (
           <div key={key} className={styles.form}>
             <label className={styles.label} htmlFor={`c-${key}`}>

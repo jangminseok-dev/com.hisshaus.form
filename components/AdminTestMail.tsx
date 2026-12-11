@@ -11,7 +11,7 @@ export function AdminTestMail() {
   return (
     <form className={styles.form} action={action}>
       <button className={styles.secondary} type="submit" disabled={pending}>
-        {pending ? '보내는 중…' : '메일 시험 보내기'}
+        {pending ? '보내는 중…' : '테스트 메일 보내기'}
       </button>
       {state.ok && (
         <p className={styles.text} role="status">

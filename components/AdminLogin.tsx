@@ -10,7 +10,7 @@ export function AdminLogin() {
   const [state, action, pending] = useActionState<ActionState, FormData>(login, {})
   return (
     <div className={styles.screen}>
-      <h1 className={styles.title}>사장님 화면</h1>
+      <h1 className={styles.title}>관리자 화면</h1>
       <form className={styles.form} action={action}>
         <label className={styles.label} htmlFor="admin-password">
           비밀번호
@@ -29,7 +29,7 @@ export function AdminLogin() {
           </p>
         )}
         <button className={styles.primary} type="submit" disabled={pending}>
-          들어가기
+          로그인
         </button>
       </form>
     </div>

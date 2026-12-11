@@ -10,8 +10,8 @@ export function AdminUnlock() {
   const [state, action, pending] = useActionState<ActionState, FormData>(unlock, {})
   return (
     <div className={styles.screen}>
-      <h1 className={styles.title}>잠겨 있어요</h1>
-      <p className={styles.text}>사장님 PIN 4자리를 넣어 주세요.</p>
+      <h1 className={styles.title}>잠금 상태예요</h1>
+      <p className={styles.text}>PIN 번호 4자리를 입력해 주세요.</p>
       <form className={styles.form} action={action}>
         <label className={styles.label} htmlFor="admin-pin">
           PIN
@@ -33,7 +33,7 @@ export function AdminUnlock() {
           </p>
         )}
         <button className={styles.primary} type="submit" disabled={pending}>
-          풀기
+          잠금 해제
         </button>
       </form>
     </div>

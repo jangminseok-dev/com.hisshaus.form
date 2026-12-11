@@ -328,7 +328,7 @@ function Finished({ done, device, titleRef }: { done: Done; device: boolean; tit
       <div className={screenStyles.actions}>
         {device ? (
           <Link className={screenStyles.primary} href="/admin">
-            사장님 화면으로
+            관리자 화면으로
           </Link>
         ) : (
           done.pdf !== undefined && (

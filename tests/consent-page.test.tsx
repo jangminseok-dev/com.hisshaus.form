@@ -117,11 +117,11 @@ describe('ConsentNotice', () => {
     expect(screen.getByText(text)).toBeInTheDocument()
     expect(screen.getByRole('link', { name: /카카오톡 채널로 문의하기/ })).toBeInTheDocument()
     // 보호자 기기에는 사장님 화면으로 가는 길이 없다.
-    expect(screen.queryByRole('link', { name: '사장님 화면으로' })).toBeNull()
+    expect(screen.queryByRole('link', { name: '관리자 화면으로' })).toBeNull()
   })
 
   it.each(['closed', 'signed', 'error'] as const)('잠긴 아이패드의 %s 안내에는 사장님 화면(PIN)으로 가는 길이 있다', (kind) => {
     render(<ConsentNotice kind={kind} device />)
-    expect(screen.getByRole('link', { name: '사장님 화면으로' })).toHaveAttribute('href', '/admin')
+    expect(screen.getByRole('link', { name: '관리자 화면으로' })).toHaveAttribute('href', '/admin')
   })
 })

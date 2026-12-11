@@ -69,7 +69,7 @@ describe('unlock — PIN 5번 틀리면 로그아웃', () => {
     for (let fails = 0; fails < 4; fails++) {
       writeSession.mockClear()
       const result = await wrong(fails)
-      expect(result).toEqual({ error: 'PIN 이 맞지 않아요' })
+      expect(result).toEqual({ error: 'PIN 번호가 틀렸어요' })
       expect(writeSession).toHaveBeenCalledTimes(1)
       expect(writeSession).toHaveBeenCalledWith(expect.objectContaining({ locked: true, fails: fails + 1 }))
     }
@@ -109,7 +109,7 @@ describe('unlock — PIN 5번 틀리면 로그아웃', () => {
   })
 })
 
-describe('sendTestMail — 메일 시험 보내기', () => {
+describe('sendTestMail — 테스트 메일 보내기', () => {
   it('로그인(잠금 해제)을 먼저 확인한다', async () => {
     requireAdmin.mockRejectedValue(new Error('REDIRECT:/admin'))
     await expect(sendTestMail()).rejects.toThrow('REDIRECT:/admin')
@@ -178,7 +178,7 @@ describe('createConsentAction — 동의서 만들기', () => {
     requireAdmin.mockResolvedValue({})
     createConsent.mockRejectedValue(new Error('sheets'))
     const log = vi.spyOn(console, 'error').mockImplementation(() => {})
-    expect(await createConsentAction({}, createForm())).toEqual({ error: '지금은 시트에 쓸 수 없어요. 잠시 뒤 다시 눌러 주세요.' })
+    expect(await createConsentAction({}, createForm())).toEqual({ error: '저장하지 못했어요. 잠시 뒤 다시 눌러 주세요.' })
     expect(log.mock.calls).toEqual([['시트 저장 실패', expect.stringMatching(/^[A-Za-z0-9]{10}$/)]])
     log.mockRestore()
   })
@@ -218,7 +218,7 @@ describe('cancelConsentAction — 동의서 취소', () => {
     requireAdmin.mockResolvedValue({})
     cancelConsent.mockRejectedValue(new Error('sheets'))
     const log = vi.spyOn(console, 'error').mockImplementation(() => {})
-    expect(await cancelConsentAction('AAAAAAAAAA')).toEqual({ error: '지금은 시트에 쓸 수 없어요. 잠시 뒤 다시 눌러 주세요.' })
+    expect(await cancelConsentAction('AAAAAAAAAA')).toEqual({ error: '저장하지 못했어요. 잠시 뒤 다시 눌러 주세요.' })
     expect(log.mock.calls).toEqual([['시트 저장 실패', 'AAAAAAAAAA']])
     log.mockRestore()
   })
@@ -281,7 +281,7 @@ describe('resendConsentMailAction — 메일 다시 보내기', () => {
     requireAdmin.mockResolvedValue({})
     resendConsentMail.mockRejectedValue(new Error('sheets'))
     const log = vi.spyOn(console, 'error').mockImplementation(() => {})
-    expect(await resendConsentMailAction('AAAAAAAAAA')).toEqual({ error: '지금은 시트를 읽을 수 없어요. 잠시 뒤 다시 눌러 주세요.' })
+    expect(await resendConsentMailAction('AAAAAAAAAA')).toEqual({ error: '구글 시트를 불러오지 못했어요. 잠시 뒤 다시 눌러 주세요.' })
     expect(log).not.toHaveBeenCalled()
     log.mockRestore()
   })
