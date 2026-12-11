@@ -1,22 +1,24 @@
 'use server'
 
+import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
 
 import { requireAdmin } from '../../../lib/admin-guard'
 import {
-  addCard,
+  addCustomer,
   addNote,
+  addVisit,
   deleteNote,
-  detachApplication,
-  resolveApplication,
-  restoreApplication,
-  type CardInput,
-  type Resolve,
+  editInfo,
+  setHidden,
+  setVisitCancelled,
 } from '../../../lib/chart-admin'
+import { isSubmissionId } from '../../../lib/id'
 
-export type ChartState = { error?: string; errors?: Record<string, string>; duplicate?: string; done?: boolean }
+export type ChartState = { error?: string; errors?: Record<string, string>; done?: boolean }
 
 const SHEET_WRITE_ERROR = '저장하지 못했어요. 잠시 뒤 다시 눌러 주세요.'
+const NOT_FOUND = '손님을 찾지 못했어요. 새로고침해 주세요.'
 
 const isSheetError = (e: unknown) => e instanceof Error && e.message === 'sheets'
 
@@ -26,98 +28,84 @@ const str = (form: FormData, key: string) => {
   return typeof v === 'string' ? v : ''
 }
 
-const cardOf = (form: FormData, suffix = ''): CardInput => ({
-  cardId: str(form, `cardId${suffix}`),
-  petName: str(form, `petName${suffix}`),
-  breed: str(form, `breed${suffix}`),
-  guardianName: str(form, 'guardianName'),
-  phone: str(form, 'phone'),
-})
-
-/** 시트 오류만 안내한다. 그 밖의 예외는 던진다. 로그에는 ID 하나만 남긴다. */
+/**
+ * 시트 오류만 안내한다. 그 밖의 예외는 던진다. 로그에는 기록 ID 하나만 남긴다 — ID 모양이 아니면(브라우저가 보낸 아무 값) 'chart'.
+ * 규칙이 끝나면 차트 화면을 새로 그리게 한다: 저장하는 사이 팝업을 닫아 화면이 router.refresh() 를 못 불러도 새 메모·방문 ID 를 받는다.
+ */
 async function guarded(id: string, run: () => Promise<ChartState>): Promise<ChartState> {
+  let out: ChartState
   try {
-    return await run()
+    out = await run()
   } catch (e) {
     if (!isSheetError(e)) throw e
-    console.error('시트 저장 실패', id)
+    console.error('시트 저장 실패', isSubmissionId(id) ? id : 'chart')
     return { error: SHEET_WRITE_ERROR }
   }
-}
-
-export async function addCardAction(_prev: ChartState, form: FormData): Promise<ChartState> {
-  await requireAdmin()
-  const card = cardOf(form)
-  const out = await guarded(card.cardId, async () => {
-    const r = await addCard(card)
-    if (r === 'ok') return { done: true }
-    return r
-  })
-  // redirect 는 던지는 함수라 try 밖에서 부른다.
-  if (out.done) redirect('/admin/chart/' + card.cardId)
+  revalidatePath('/admin/chart')
   return out
 }
 
-export async function resolveAction(_prev: ChartState, form: FormData): Promise<ChartState> {
+/** 폼 액션의 결과를 화면 상태로. */
+const toState = (r: 'ok' | 'not-found' | { errors: Record<string, string> }): ChartState =>
+  r === 'ok' ? { done: true } : r === 'not-found' ? { error: NOT_FOUND } : r
+
+export async function addCustomerAction(_prev: ChartState, form: FormData): Promise<ChartState> {
   await requireAdmin()
-  const applyId = str(form, 'applyId')
-  const type = str(form, 'type')
-  let resolve: Resolve
-  if (type === 'attach') {
-    resolve = { type, cardIds: form.getAll('cardId').filter((v): v is string => typeof v === 'string') }
-  } else if (type === 'new') {
-    resolve = { type, card: cardOf(form) }
-  } else if (type === 'split') {
-    resolve = { type, cards: [cardOf(form, '1'), cardOf(form, '2')] }
-  } else if (type === 'exclude') {
-    resolve = { type }
-  } else {
-    return { error: '다시 시도해 주세요.' }
+  const input = {
+    phone: str(form, 'phone'),
+    guardianName: str(form, 'guardianName'),
+    petName: str(form, 'petName'),
+    breed: str(form, 'breed'),
+    date: str(form, 'date'),
+    visitId: str(form, 'visitId'),
   }
-  let handled = false
-  const out = await guarded(applyId, async () => {
-    const r = await resolveApplication(applyId, resolve)
-    if (r === 'not-found') return { error: '신청을 찾지 못했어요.' }
-    if (r === 'handled') handled = true
-    if (r === 'ok' || r === 'handled') return { done: true }
-    return r
-  })
-  if (out.done) redirect(handled ? '/admin/chart?handled=1' : '/admin/chart')
+  const out = await guarded(input.visitId, async () => toState(await addCustomer(input)))
+  // redirect 는 던지는 함수라 try 밖에서 부른다.
+  if (out.done) redirect('/admin/chart')
   return out
+}
+
+export async function editInfoAction(_prev: ChartState, form: FormData): Promise<ChartState> {
+  await requireAdmin()
+  const info = { guardianName: str(form, 'guardianName'), petName: str(form, 'petName'), breed: str(form, 'breed') }
+  return guarded('chart', async () => toState(await editInfo(str(form, 'key'), info)))
+}
+
+export async function addVisitAction(_prev: ChartState, form: FormData): Promise<ChartState> {
+  await requireAdmin()
+  const visitId = str(form, 'visitId')
+  return guarded(visitId, async () => toState(await addVisit(str(form, 'key'), visitId, str(form, 'date'))))
 }
 
 export async function addNoteAction(_prev: ChartState, form: FormData): Promise<ChartState> {
   await requireAdmin()
-  const cardId = str(form, 'cardId')
-  return guarded(cardId, async () => {
-    const r = await addNote(cardId, str(form, 'noteId'), str(form, 'date'), str(form, 'text'))
-    if (r === 'ok') return { done: true }
-    if (r === 'not-found') return { error: '카드를 찾지 못했어요.' }
-    return r
-  })
+  const noteId = str(form, 'noteId')
+  return guarded(noteId, async () => toState(await addNote(str(form, 'key'), noteId, str(form, 'date'), str(form, 'text'))))
 }
 
-// 아래 셋은 'ok' 가 아닌 결과('not-found'·'not-attached'·'not-excluded')도 이미 처리된 것으로 보고 빈 상태를 돌려준다(화면이 새로 고쳐진다).
-export async function deleteNoteAction(cardId: string, noteId: string): Promise<ChartState> {
+// 아래 셋은 'not-found'(두 기기·두 번 누르기로 이미 처리된 경우)도 빈 상태를 돌려준다(화면이 새로 고쳐진다).
+export async function cancelVisitAction(key: string, visitId: string, cancelled: boolean): Promise<ChartState> {
   await requireAdmin()
-  return guarded(cardId, async () => {
-    await deleteNote(cardId, noteId)
+  if (typeof cancelled !== 'boolean') return {}
+  return guarded(visitId, async () => {
+    await setVisitCancelled(key, visitId, cancelled)
     return {}
   })
 }
 
-export async function detachAction(cardId: string, applyId: string): Promise<ChartState> {
+export async function deleteNoteAction(key: string, noteId: string): Promise<ChartState> {
   await requireAdmin()
-  return guarded(cardId, async () => {
-    await detachApplication(cardId, applyId)
+  return guarded(noteId, async () => {
+    await deleteNote(key, noteId)
     return {}
   })
 }
 
-export async function restoreAction(applyId: string): Promise<ChartState> {
+export async function hideAction(key: string, hidden: boolean): Promise<ChartState> {
   await requireAdmin()
-  return guarded(applyId, async () => {
-    await restoreApplication(applyId)
+  if (typeof hidden !== 'boolean') return {}
+  return guarded('chart', async () => {
+    await setHidden(key, hidden)
     return {}
   })
 }

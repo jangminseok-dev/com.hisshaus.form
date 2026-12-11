@@ -43,13 +43,14 @@
 
 ## 손님 차트
 
-관리자 화면의 반려견 기록 카드(설계 `docs/superpowers/specs/2026-12-11-pet-chart-design.md`, 사장님 사용법은 `docs/OPERATIONS.md` '손님 차트').
+관리자 화면의 손님 리스트(설계 `docs/superpowers/specs/2026-12-12-customer-list-design.md`, 앞선 반려견 카드 설계 `2026-12-11-pet-chart-design.md` 를 바꿨다. 사장님 사용법은 `docs/OPERATIONS.md` '손님 차트').
 
-- 시트 '차트' 탭은 줄을 붙이기만 하는 기록장이다(카드·신청·신청 뗌·제외·제외 취소·메모·메모 지움, 열은 `lib/chart-store.ts` 의 `CHART_HEADER`). 줄을 고치지 않는다. 메모 고치기·카드 지우기도 줄을 고치는 기능이라 만들지 않는다.
-- 신청과 기록 줄을 합쳐 카드·'새로 온 신청'·'올리지 않은 신청' 을 만드는 규칙(자동 붙임·기억·떼기)은 `lib/chart.ts` 의 `buildChart` 가 단일 출처다. 자동으로 붙는 신청은 줄을 쓰지 않고 읽을 때 정한다. 화면·쓰기 규칙(`lib/chart-admin.ts`)이 따로 합치지 않는다.
-- 같은 전화번호(숫자만)·같은 반려견 이름(앞뒤 공백 뺌)의 카드는 둘이 될 수 없다(`findDuplicate`). 카드를 만드는 세 길(직접 추가·새 카드·두 마리로 나누기) 모두 막는다.
-- 카드 ID·메모 ID 는 서버 화면이 `newSubmissionId()` 로 만들어 폼의 숨은 칸으로 넘긴다(두 번 눌러도 한 줄). 두 마리로 나누기는 서로 다른 ID 둘이다. 메모를 저장하면 `router.refresh()` 로 새 메모 ID 를 받는다.
-- 차트 화면(`/admin/chart`·`/admin/chart/{카드 ID}`·`/admin/chart/new`)과 액션(`app/admin/chart/actions.ts`)은 모두 `requireAdmin()` 을 먼저 부른다. 시트를 못 읽으면 500 이 아니라 '구글 시트를 불러오지 못했어요' 안내다.
+- 손님 하나 = 연락처 하나(숫자만 견준다, `customerKey`). 연락처가 빈 신청은 그 신청 하나가 손님이고 열쇠는 `id:{신청 ID}` 다. 연락처는 고칠 수 없다.
+- 시트 '차트' 탭은 줄을 붙이기만 하는 기록장이다(정보·방문·취소·취소 되돌림·메모·메모 지움·숨김·숨김 취소, 열은 `lib/chart-store.ts` 의 `CHART_HEADER`). 줄을 고치지 않는다. 방문 기록은 지우지 않고 취소로만 표시한다(사용자 결정 2026-12-12, "기록이 남아야 해"). 메모는 지우면 화면에서 사라지고 시트에는 남는다. 앞선 설계의 줄(카드·신청·제외 등)은 읽을 때 건너뛴다.
+- 신청과 기록 줄을 합쳐 손님(자동 값·방문·횟수·메모·숨김·순서)을 만드는 규칙은 `lib/chart.ts` 의 `buildCustomers` 가 단일 출처다. 신청은 줄을 쓰지 않고 읽을 때 붙는다. 화면·쓰기 규칙(`lib/chart-admin.ts`)이 따로 합치지 않는다.
+- 방문 ID·메모 ID 는 서버 화면이 `newSubmissionId()` 로 만들어 폼의 숨은 칸으로 넘긴다(두 번 눌러도 한 줄). 저장하면 `router.refresh()` 와 액션의 `revalidatePath('/admin/chart')` 로 새 ID 를 받고(저장 중 팝업을 닫아도), 새 ID 가 올 때까지 저장 단추가 잠긴다. 같은 ID 인데 날짜·내용이 다르면(옛 화면) 조용히 넘기지 않고 '화면이 오래됐어요' 로 답한다.
+- 손님 상세는 주소가 없는 팝업이다(연락처가 주소에 남지 않게). 무언가를 지우거나 숨길 때는 확인 팝업을 한 번 띄운다.
+- 차트 화면(`/admin/chart`·`/admin/chart/new`)과 액션(`app/admin/chart/actions.ts`)은 모두 `requireAdmin()` 을 먼저 부른다. 시트를 못 읽으면 500 이 아니라 '구글 시트를 불러오지 못했어요' 안내다. 로그에는 연락처를 남기지 않는다(기록 ID 나 `chart`).
 
 ## 폴더
 
@@ -81,7 +82,7 @@ pnpm survey:link [신청ID]    # 검사지 링크 출력(.env.local 의 SURVEY_L
 
 ## 문서
 
-- 설계: `docs/superpowers/specs/2026-10-23-hisshaus-form-design.md`, 검사지 링크: `docs/superpowers/specs/2026-10-30-survey-link-design.md`, 동의서: `docs/superpowers/specs/2026-11-03-consent-signing-design.md`, 손님 차트: `docs/superpowers/specs/2026-12-11-pet-chart-design.md`
+- 설계: `docs/superpowers/specs/2026-10-23-hisshaus-form-design.md`, 검사지 링크: `docs/superpowers/specs/2026-10-30-survey-link-design.md`, 동의서: `docs/superpowers/specs/2026-11-03-consent-signing-design.md`, 손님 차트: `docs/superpowers/specs/2026-12-12-customer-list-design.md`(앞선 설계 `2026-12-11-pet-chart-design.md`)
 - 문항 원문: `docs/superpowers/specs/2026-10-23-hisshaus-form-questions.md`
-- 구현 계획: `docs/superpowers/plans/2026-10-23-hisshaus-form.md`, 동의서: `docs/superpowers/plans/2026-11-03-consent-signing.md`, 손님 차트: `docs/superpowers/plans/2026-12-12-pet-chart.md`
+- 구현 계획: `docs/superpowers/plans/2026-10-23-hisshaus-form.md`, 동의서: `docs/superpowers/plans/2026-11-03-consent-signing.md`, 손님 차트: `docs/superpowers/plans/2026-12-12-customer-list.md`
 - 설정: `docs/SETUP.md`, 비용·운영: `docs/OPERATIONS.md`

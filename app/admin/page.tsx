@@ -61,7 +61,7 @@ export default async function Page() {
           <Link className={styles.primary} href="/admin/chart">
             손님 차트
           </Link>
-          <p className={styles.muted}>강아지마다 예약 기록과 특이사항 메모를 모아 봐요.</p>
+          <p className={styles.muted}>손님마다 방문 횟수와 특징 메모를 모아 봐요.</p>
         </div>
         <AdminSurveyLink />
       </div>

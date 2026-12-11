@@ -275,3 +275,125 @@ a.small {
   display: inline-flex;
   align-items: center;
 }
+
+/* 손님 리스트 한 줄: 왼쪽 정보 줄들, 오른쪽 방문 횟수. 줄 전체가 단추다. */
+.customer {
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.lines {
+  display: grid;
+  gap: 2px;
+}
+
+.count {
+  padding: 6px 12px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* 손님 정보 팝업: 휴대폰에서는 아래에서 올라오는 시트, 넓은 화면에서는 가운데 창 */
+.sheetBackdrop {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  align-items: end;
+  justify-items: center;
+  background: rgb(0 0 0 / 0.45);
+}
+
+.sheet {
+  display: grid;
+  align-content: start;
+  gap: 20px;
+  width: 100%;
+  max-width: 560px;
+  max-height: 90dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 20px 20px calc(24px + env(safe-area-inset-bottom));
+  border-radius: 12px 12px 0 0;
+  background: var(--bg);
+  color: var(--ink);
+}
+
+@media (min-width: 600px) {
+  .sheetBackdrop {
+    align-items: center;
+    padding: 16px;
+  }
+
+  .sheet {
+    border-radius: 12px;
+  }
+}
+
+.sheetHead {
+  display: flex;
+  justify-content: space-between;
+  align-items: start;
+  gap: 12px;
+}
+
+.visit {
+  grid-template-columns: 1fr auto;
+  align-items: center;
+}
+
+.cancelled {
+  color: var(--mute);
+}
+
+.tag {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 0 8px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--mute);
+  font-size: 13px;
+}
+
+.details {
+  display: grid;
+  gap: 12px;
+}
+
+.details > summary {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  cursor: pointer;
+  list-style: none;
+  font-weight: 700;
+}
+
+.details > summary::-webkit-details-marker {
+  display: none;
+}
+
+/* 펼칠 수 있다는 표시. 펼치면 아래를 향한다. */
+.details > summary::after {
+  content: '›';
+  color: var(--mute);
+  font-size: 22px;
+  transition: transform 0.15s ease;
+}
+
+.details[open] > summary::after {
+  transform: rotate(90deg);
+}
+
+.details[open] > summary {
+  margin-bottom: 12px;
+}

@@ -2,12 +2,14 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const m = vi.hoisted(() => ({
   requireAdmin: vi.fn(),
-  addCard: vi.fn(),
-  resolveApplication: vi.fn(),
+  addCustomer: vi.fn(),
+  editInfo: vi.fn(),
+  addVisit: vi.fn(),
+  setVisitCancelled: vi.fn(),
   addNote: vi.fn(),
   deleteNote: vi.fn(),
-  detachApplication: vi.fn(),
-  restoreApplication: vi.fn(),
+  setHidden: vi.fn(),
+  revalidatePath: vi.fn(),
   // 진짜 redirect 처럼 던져서 이어지는 코드가 실행되지 않게 한다.
   redirect: vi.fn((url: string) => {
     throw new Error(`REDIRECT:${url}`)
@@ -16,24 +18,37 @@ const m = vi.hoisted(() => ({
 
 vi.mock('../lib/admin-guard', () => ({ requireAdmin: m.requireAdmin }))
 vi.mock('../lib/chart-admin', () => ({
-  addCard: m.addCard,
-  resolveApplication: m.resolveApplication,
+  addCustomer: m.addCustomer,
+  editInfo: m.editInfo,
+  addVisit: m.addVisit,
+  setVisitCancelled: m.setVisitCancelled,
   addNote: m.addNote,
   deleteNote: m.deleteNote,
-  detachApplication: m.detachApplication,
-  restoreApplication: m.restoreApplication,
+  setHidden: m.setHidden,
 }))
 vi.mock('next/navigation', () => ({ redirect: m.redirect }))
+vi.mock('next/cache', () => ({ revalidatePath: m.revalidatePath }))
 
-import { addCardAction, addNoteAction, deleteNoteAction, detachAction, resolveAction, restoreAction } from '../app/admin/chart/actions'
+import {
+  addCustomerAction,
+  addNoteAction,
+  addVisitAction,
+  cancelVisitAction,
+  deleteNoteAction,
+  editInfoAction,
+  hideAction,
+} from '../app/admin/chart/actions'
 
+const V = 'VVVVVVVVV1'
+const N = 'NNNNNNNNN1'
 const SHEET_ERROR = '저장하지 못했어요. 잠시 뒤 다시 눌러 주세요.'
-const fd = (o: Record<string, string | string[]>) => {
+const fd = (o: Record<string, string>) => {
   const f = new FormData()
-  for (const [k, v] of Object.entries(o)) for (const x of Array.isArray(v) ? v : [v]) f.append(k, x)
+  for (const [k, v] of Object.entries(o)) f.append(k, v)
   return f
 }
 const sheetErr = () => new Error('sheets')
+const RULES = ['addCustomer', 'editInfo', 'addVisit', 'setVisitCancelled', 'addNote', 'deleteNote', 'setHidden'] as const
 
 let errorSpy: ReturnType<typeof vi.spyOn>
 beforeEach(() => {
@@ -42,147 +57,82 @@ beforeEach(() => {
   errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
 })
 
+const customer = { phone: '010-9999-8888', guardianName: '이둘', petName: '콩이', breed: '', date: '', visitId: V }
 const allCalls = [
-  ['addCardAction', () => addCardAction({}, fd({ cardId: 'c1' }))],
-  ['resolveAction', () => resolveAction({}, fd({ applyId: 'a1', type: 'exclude' }))],
-  ['addNoteAction', () => addNoteAction({}, fd({ cardId: 'c1' }))],
-  ['deleteNoteAction', () => deleteNoteAction('c1', 'n1')],
-  ['detachAction', () => detachAction('c1', 'a1')],
-  ['restoreAction', () => restoreAction('a1')],
+  ['addCustomerAction', () => addCustomerAction({}, fd(customer))],
+  ['editInfoAction', () => editInfoAction({}, fd({ key: 'k' }))],
+  ['addVisitAction', () => addVisitAction({}, fd({ key: 'k' }))],
+  ['addNoteAction', () => addNoteAction({}, fd({ key: 'k' }))],
+  ['cancelVisitAction', () => cancelVisitAction('k', V, true)],
+  ['deleteNoteAction', () => deleteNoteAction('k', N)],
+  ['hideAction', () => hideAction('k', true)],
 ] as const
 
 describe('requireAdmin', () => {
   it.each(allCalls)('%s: 거절되면 아무것도 부르지 않는다', async (_n, call) => {
     m.requireAdmin.mockRejectedValue(new Error('REDIRECT:/admin'))
     await expect(call()).rejects.toThrow('REDIRECT:/admin')
-    for (const k of ['addCard', 'resolveApplication', 'addNote', 'deleteNote', 'detachApplication', 'restoreApplication'] as const) {
-      expect(m[k]).not.toHaveBeenCalled()
-    }
+    for (const k of RULES) expect(m[k]).not.toHaveBeenCalled()
   })
 })
 
-describe('addCardAction', () => {
-  const input = { cardId: 'c1', petName: '보리', breed: '푸들', guardianName: '김', phone: '010-1' }
-  it('폼을 입력으로 바꿔 부르고 성공이면 카드 화면으로 보낸다', async () => {
-    m.addCard.mockResolvedValue('ok')
-    await expect(addCardAction({}, fd(input))).rejects.toThrow('REDIRECT:/admin/chart/c1')
-    expect(m.addCard).toHaveBeenCalledWith(input)
+describe('addCustomerAction', () => {
+  it('폼을 입력으로 바꿔 부르고 성공이면 리스트로 보낸다', async () => {
+    m.addCustomer.mockResolvedValue('ok')
+    await expect(addCustomerAction({}, fd(customer))).rejects.toThrow('REDIRECT:/admin/chart')
+    expect(m.addCustomer).toHaveBeenCalledWith(customer)
   })
-  it('문자열이 아닌 칸은 빈 문자열이다', async () => {
-    m.addCard.mockResolvedValue({ errors: { petName: 'x' } })
-    const f = fd({ cardId: 'c1' })
+  it('문자열이 아닌 칸은 빈 문자열이고, errors 는 그대로 돌려준다', async () => {
+    m.addCustomer.mockResolvedValue({ errors: { petName: 'x' } })
+    const f = fd({ visitId: V })
     f.set('petName', new File(['a'], 'a.txt'))
-    await addCardAction({}, f)
-    expect(m.addCard).toHaveBeenCalledWith({ cardId: 'c1', petName: '', breed: '', guardianName: '', phone: '' })
-  })
-  it('errors 와 duplicate 를 그대로 돌려준다', async () => {
-    m.addCard.mockResolvedValueOnce({ errors: { phone: 'p' } }).mockResolvedValueOnce({ duplicate: 'c9' })
-    expect(await addCardAction({}, fd(input))).toEqual({ errors: { phone: 'p' } })
-    expect(await addCardAction({}, fd(input))).toEqual({ duplicate: 'c9' })
+    expect(await addCustomerAction({}, f)).toEqual({ errors: { petName: 'x' } })
+    expect(m.addCustomer).toHaveBeenCalledWith({ phone: '', guardianName: '', petName: '', breed: '', date: '', visitId: V })
     expect(m.redirect).not.toHaveBeenCalled()
   })
-  it('시트 오류는 안내하고 카드 ID 만 기록한다', async () => {
-    m.addCard.mockRejectedValue(sheetErr())
-    expect(await addCardAction({}, fd(input))).toEqual({ error: SHEET_ERROR })
-    expect(errorSpy).toHaveBeenCalledWith('시트 저장 실패', 'c1')
+  it('시트 오류는 안내하고 방문 ID 만 기록한다(연락처는 남기지 않는다)', async () => {
+    m.addCustomer.mockRejectedValue(sheetErr())
+    expect(await addCustomerAction({}, fd(customer))).toEqual({ error: SHEET_ERROR })
+    expect(errorSpy).toHaveBeenCalledWith('시트 저장 실패', V)
   })
   it('다른 예외는 던진다', async () => {
-    m.addCard.mockRejectedValue(new Error('boom'))
-    await expect(addCardAction({}, fd(input))).rejects.toThrow('boom')
+    m.addCustomer.mockRejectedValue(new Error('boom'))
+    await expect(addCustomerAction({}, fd(customer))).rejects.toThrow('boom')
     expect(errorSpy).not.toHaveBeenCalled()
   })
 })
 
-describe('resolveAction', () => {
-  it('attach: 여러 cardId 를 모은다(문자열만)', async () => {
-    m.resolveApplication.mockResolvedValue('ok')
-    await expect(resolveAction({}, fd({ applyId: 'a1', type: 'attach', cardId: ['c1', 'c2'] }))).rejects.toThrow('REDIRECT:/admin/chart')
-    expect(m.resolveApplication).toHaveBeenCalledWith('a1', { type: 'attach', cardIds: ['c1', 'c2'] })
+describe.each([
+  ['editInfoAction', editInfoAction, m.editInfo, { key: 'k', guardianName: '김', petName: '보리', breed: '푸들' }, ['k', { guardianName: '김', petName: '보리', breed: '푸들' }], 'chart'],
+  ['addVisitAction', addVisitAction, m.addVisit, { key: 'k', visitId: V, date: '2026-12-12' }, ['k', V, '2026-12-12'], V],
+  ['addNoteAction', addNoteAction, m.addNote, { key: 'k', noteId: N, date: '2026-12-12', text: '메모' }, ['k', N, '2026-12-12', '메모'], N],
+] as const)('%s', (_n, action, rule, form, args, logId) => {
+  it('성공이면 done, 손님이 없으면 안내, errors 는 그대로', async () => {
+    rule.mockResolvedValueOnce('ok').mockResolvedValueOnce('not-found').mockResolvedValueOnce({ errors: { a: 'b' } })
+    expect(await action({}, fd(form))).toEqual({ done: true })
+    expect(rule).toHaveBeenCalledWith(...args)
+    expect(await action({}, fd(form))).toEqual({ error: '손님을 찾지 못했어요. 새로고침해 주세요.' })
+    expect(await action({}, fd(form))).toEqual({ errors: { a: 'b' } })
   })
-  it('new: 카드 칸을 읽는다', async () => {
-    m.resolveApplication.mockResolvedValue('ok')
-    const c = { cardId: 'c1', petName: '보리', breed: '푸들', guardianName: '김', phone: '010' }
-    await expect(resolveAction({}, fd({ applyId: 'a1', type: 'new', ...c }))).rejects.toThrow('REDIRECT:/admin/chart')
-    expect(m.resolveApplication).toHaveBeenCalledWith('a1', { type: 'new', card: c })
-  })
-  it('split: 1·2 접미 칸과 공통 칸을 읽는다', async () => {
-    m.resolveApplication.mockResolvedValue('ok')
-    const f = fd({ applyId: 'a1', type: 'split', cardId1: 'c1', petName1: '보리', breed1: '푸들', cardId2: 'c2', petName2: '콩이', breed2: '말티', guardianName: '김', phone: '010' })
-    await expect(resolveAction({}, f)).rejects.toThrow('REDIRECT:/admin/chart')
-    expect(m.resolveApplication).toHaveBeenCalledWith('a1', {
-      type: 'split',
-      cards: [
-        { cardId: 'c1', petName: '보리', breed: '푸들', guardianName: '김', phone: '010' },
-        { cardId: 'c2', petName: '콩이', breed: '말티', guardianName: '김', phone: '010' },
-      ],
-    })
-  })
-  it('exclude', async () => {
-    m.resolveApplication.mockResolvedValue('ok')
-    await expect(resolveAction({}, fd({ applyId: 'a1', type: 'exclude' }))).rejects.toThrow('REDIRECT:/admin/chart')
-    expect(m.resolveApplication).toHaveBeenCalledWith('a1', { type: 'exclude' })
-  })
-  it('알 수 없는 type 은 규칙을 부르지 않는다', async () => {
-    expect(await resolveAction({}, fd({ applyId: 'a1', type: 'zzz' }))).toEqual({ error: '다시 시도해 주세요.' })
-    expect(m.resolveApplication).not.toHaveBeenCalled()
-  })
-  it('handled 는 ?handled=1 로 보낸다', async () => {
-    m.resolveApplication.mockResolvedValue('handled')
-    await expect(resolveAction({}, fd({ applyId: 'a1', type: 'exclude' }))).rejects.toThrow('REDIRECT:/admin/chart?handled=1')
-  })
-  it('not-found·errors·duplicate 대응', async () => {
-    m.resolveApplication.mockResolvedValueOnce('not-found').mockResolvedValueOnce({ errors: { a: 'b' } }).mockResolvedValueOnce({ duplicate: 'c9' })
-    const f = () => fd({ applyId: 'a1', type: 'exclude' })
-    expect(await resolveAction({}, f())).toEqual({ error: '신청을 찾지 못했어요.' })
-    expect(await resolveAction({}, f())).toEqual({ errors: { a: 'b' } })
-    expect(await resolveAction({}, f())).toEqual({ duplicate: 'c9' })
-  })
-  it('시트 오류는 신청 ID 만 기록한다', async () => {
-    m.resolveApplication.mockRejectedValue(sheetErr())
-    expect(await resolveAction({}, fd({ applyId: 'a1', type: 'exclude' }))).toEqual({ error: SHEET_ERROR })
-    expect(errorSpy).toHaveBeenCalledWith('시트 저장 실패', 'a1')
-  })
-  it('다른 예외는 던진다', async () => {
-    m.resolveApplication.mockRejectedValue(new Error('boom'))
-    await expect(resolveAction({}, fd({ applyId: 'a1', type: 'exclude' }))).rejects.toThrow('boom')
-  })
-})
-
-describe('addNoteAction', () => {
-  const f = () => fd({ cardId: 'c1', noteId: 'n1', date: '2026-12-12', text: '메모' })
-  it('성공이면 done', async () => {
-    m.addNote.mockResolvedValue('ok')
-    expect(await addNoteAction({}, f())).toEqual({ done: true })
-    expect(m.addNote).toHaveBeenCalledWith('c1', 'n1', '2026-12-12', '메모')
-  })
-  it('not-found·errors', async () => {
-    m.addNote.mockResolvedValueOnce('not-found').mockResolvedValueOnce({ errors: { text: 't' } })
-    expect(await addNoteAction({}, f())).toEqual({ error: '카드를 찾지 못했어요.' })
-    expect(await addNoteAction({}, f())).toEqual({ errors: { text: 't' } })
-  })
-  it('시트 오류는 카드 ID 만 기록한다', async () => {
-    m.addNote.mockRejectedValue(sheetErr())
-    expect(await addNoteAction({}, f())).toEqual({ error: SHEET_ERROR })
-    expect(errorSpy).toHaveBeenCalledWith('시트 저장 실패', 'c1')
-  })
-  it('다른 예외는 던진다', async () => {
-    m.addNote.mockRejectedValue(new Error('boom'))
-    await expect(addNoteAction({}, f())).rejects.toThrow('boom')
+  it('시트 오류는 기록 ID 만 남긴다', async () => {
+    rule.mockRejectedValue(sheetErr())
+    expect(await action({}, fd(form))).toEqual({ error: SHEET_ERROR })
+    expect(errorSpy).toHaveBeenCalledWith('시트 저장 실패', logId)
   })
 })
 
 describe.each([
-  ['deleteNoteAction', () => deleteNoteAction('c1', 'n1'), m.deleteNote, ['c1', 'n1'], 'c1', 'not-found'],
-  ['detachAction', () => detachAction('c1', 'a1'), m.detachApplication, ['c1', 'a1'], 'c1', 'not-attached'],
-  ['restoreAction', () => restoreAction('a1'), m.restoreApplication, ['a1'], 'a1', 'not-excluded'],
-] as const)('%s', (_n, call, rule, args, logId, miss) => {
-  it('ok 와 이미 처리된 결과는 빈 상태다', async () => {
-    rule.mockResolvedValueOnce('ok').mockResolvedValueOnce(miss)
+  ['cancelVisitAction', () => cancelVisitAction('k', V, true), m.setVisitCancelled, ['k', V, true], V],
+  ['deleteNoteAction', () => deleteNoteAction('k', N), m.deleteNote, ['k', N], N],
+  ['hideAction', () => hideAction('k', true), m.setHidden, ['k', true], 'chart'],
+] as const)('%s', (_n, call, rule, args, logId) => {
+  it('ok 와 not-found(이미 처리됨)는 빈 상태다', async () => {
+    rule.mockResolvedValueOnce('ok').mockResolvedValueOnce('not-found')
     expect(await call()).toEqual({})
     expect(await call()).toEqual({})
     expect(rule).toHaveBeenCalledWith(...args)
   })
-  it('시트 오류는 ID 만 기록한다', async () => {
+  it('시트 오류는 기록 ID 만 남긴다', async () => {
     rule.mockRejectedValue(sheetErr())
     expect(await call()).toEqual({ error: SHEET_ERROR })
     expect(errorSpy).toHaveBeenCalledWith('시트 저장 실패', logId)
@@ -190,5 +140,37 @@ describe.each([
   it('다른 예외는 던진다', async () => {
     rule.mockRejectedValue(new Error('boom'))
     await expect(call()).rejects.toThrow('boom')
+  })
+})
+
+describe('저장 뒤 화면 새로 그리기·로그', () => {
+  it('규칙이 끝나면 차트 화면을 새로 그리게 한다(팝업을 닫아 화면이 새로 고치지 못해도 새 ID 를 받게)', async () => {
+    m.addNote.mockResolvedValue('ok')
+    m.setHidden.mockResolvedValue('ok')
+    await addNoteAction({}, fd({ key: 'k', noteId: N, date: '2026-12-12', text: '메모' }))
+    await hideAction('k', true)
+    expect(m.revalidatePath).toHaveBeenCalledTimes(2)
+    expect(m.revalidatePath).toHaveBeenCalledWith('/admin/chart')
+  })
+  it('시트 오류면 새로 그리지 않는다', async () => {
+    m.addNote.mockRejectedValue(sheetErr())
+    await addNoteAction({}, fd({ key: 'k', noteId: N, date: '2026-12-12', text: '메모' }))
+    expect(m.revalidatePath).not.toHaveBeenCalled()
+  })
+  it('ID 모양이 아닌 값(예: 연락처)은 로그에 남기지 않고 chart 로 적는다', async () => {
+    m.setVisitCancelled.mockRejectedValue(sheetErr())
+    m.deleteNote.mockRejectedValue(sheetErr())
+    await cancelVisitAction('k', '010-1234-5678', true)
+    await deleteNoteAction('k', '01012345678')
+    expect(errorSpy.mock.calls).toEqual([
+      ['시트 저장 실패', 'chart'],
+      ['시트 저장 실패', 'chart'],
+    ])
+  })
+  it('불리언이 아닌 cancelled·hidden 은 규칙을 부르지 않는다', async () => {
+    expect(await cancelVisitAction('k', V, 'yes' as unknown as boolean)).toEqual({})
+    expect(await hideAction('k', 1 as unknown as boolean)).toEqual({})
+    expect(m.setVisitCancelled).not.toHaveBeenCalled()
+    expect(m.setHidden).not.toHaveBeenCalled()
   })
 })

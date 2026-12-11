@@ -1,243 +1,207 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 
 import type { Applicant } from '../lib/applicants'
-import { addCard, addNote, deleteNote, detachApplication, resolveApplication, restoreApplication, validateCard, type CardInput } from '../lib/chart-admin'
-import { buildChart, type Chart } from '../lib/chart'
+import { buildCustomers, type Customer } from '../lib/chart'
+import {
+  addCustomer,
+  addNote,
+  addVisit,
+  deleteNote,
+  editInfo,
+  setHidden,
+  setVisitCancelled,
+  type CustomerInput,
+} from '../lib/chart-admin'
 import type { ChartEvent } from '../lib/chart-store'
 
-const id = (n: number) => `A${String(n).padStart(9, '0')}`
-const ap = (n: number, petName: string, phone = '01012345678'): Applicant => ({
-  applyId: id(n),
-  receivedAt: `2026-12-0${n} 10:00:00`,
-  guardianName: '보호자',
-  phone,
-  petName,
-  breed: '말티즈',
-})
-const input = (n: number, over: Partial<CardInput> = {}): CardInput => ({
-  cardId: id(n),
-  petName: '초코',
-  breed: '말티즈',
-  guardianName: '보호자',
-  phone: '01012345678',
+const P = '010-1234-5678'
+const KEY = '01012345678'
+const STALE = '화면이 오래됐어요. 새로고침한 뒤 다시 저장해 주세요.'
+const AT = '2026-12-12 10:00:00'
+const A1: Applicant = { applyId: 'AAAAAAAAA1', receivedAt: '2026-12-01 10:00:00', guardianName: '김하나', phone: P, petName: '보리', breed: '푸들' }
+const input = (over: Partial<CustomerInput> = {}): CustomerInput => ({
+  phone: '010-9999-8888',
+  guardianName: '이둘',
+  petName: '콩이',
+  breed: '',
+  date: '',
+  visitId: 'VVVVVVVVV1',
   ...over,
 })
-const cardEv = (n: number, petName: string, phone = '010-1234-5678'): ChartEvent => ({
-  kind: '카드',
-  at: '2026-12-01 09:00:00',
-  cardId: id(n),
-  petName,
-  breed: '말티즈',
-  guardianName: '보호자',
-  phone,
-})
 
-// 가짜 의존성: 읽기는 고정된 차트, 쓰기는 줄을 모은다.
-function setup(applicants: Applicant[], events: ChartEvent[] = []) {
+// 가짜 의존성: 읽기는 고정된 신청·기록으로 만든 손님, 쓰기는 줄을 모은다.
+function setup(applicants: Applicant[] = [A1], events: ChartEvent[] = []) {
   const rows: string[][] = []
   const deps = {
-    now: () => '2026-12-12 10:00:00',
-    read: async (): Promise<Chart> => buildChart(applicants, events),
-    append: vi.fn(async (row: string[]) => {
+    now: () => AT,
+    read: async (): Promise<Customer[]> => buildCustomers(applicants, events),
+    append: async (row: string[]) => {
       rows.push(row)
-    }),
+    },
   }
-  return { deps, rows }
+  return { rows, deps }
 }
-const kinds = (rows: string[][]) => rows.map((r) => r[1])
-const STALE = '화면이 오래됐어요. 새로고침한 뒤 다시 저장해 주세요.'
 
-describe('validateCard', () => {
-  it('문구 그대로', () => {
-    expect(validateCard(input(1, { petName: ' ' })).petName).toBe('반려견 이름을 적어 주세요')
-    expect(validateCard(input(1, { petName: 'a'.repeat(41) })).petName).toBe('반려견 이름은 40자까지 적을 수 있어요')
-    expect(validateCard(input(1, { phone: '123' })).phone).toBe('전화번호를 숫자 10~11자리로 적어 주세요')
-    expect(validateCard(input(1, { phone: '' })).phone).toBe('전화번호를 숫자 10~11자리로 적어 주세요')
-    expect(validateCard(input(1, { phone: '0101234567890' })).phone).toBe('전화번호를 숫자 10~11자리로 적어 주세요')
-    expect(validateCard(input(1, { breed: 'a'.repeat(41) })).breed).toBe('40자까지 적을 수 있어요')
-    expect(validateCard(input(1, { guardianName: 'a'.repeat(41) })).guardianName).toBe('40자까지 적을 수 있어요')
-    expect(validateCard(input(1, { cardId: 'x' })).form).toBe('다시 시도해 주세요')
-    expect(validateCard(input(1, { petName: 'a'.repeat(40), phone: '010-1234-5678' }))).toEqual({})
-  })
-})
-
-describe('addCard', () => {
-  it('카드 줄 하나를 붙이고 연락처는 하이픈 모양으로 적는다', async () => {
-    const { deps, rows } = setup([])
-    expect(await addCard(input(1), deps)).toBe('ok')
-    expect(rows).toEqual([['2026-12-12 10:00:00', '카드', id(1), '', '', '초코', '말티즈', '보호자', '010-1234-5678', '', '']])
-  })
-  it('같은 카드 ID 두 번 → 한 번만 쓴다', async () => {
-    const { deps, rows } = setup([], [cardEv(1, '초코')])
-    expect(await addCard(input(1), deps)).toBe('ok')
-    expect(rows).toHaveLength(0)
-  })
-  it('연락처 모양만 다른 같은 이름 → Dup', async () => {
-    const { deps, rows } = setup([], [cardEv(1, '초코')])
-    expect(await addCard(input(2, { phone: '010 1234 5678' }), deps)).toEqual({ duplicate: id(1) })
-    expect(rows).toHaveLength(0)
-  })
-  it('같은 카드 ID 에 다른 내용(뒤로 가기로 되살아난 옛 화면) → 쓰지 않고 새로고침 안내', async () => {
-    const { deps, rows } = setup([], [cardEv(1, '초코')])
-    expect(await addCard(input(1, { petName: '보리', phone: '010-7777-6666' }), deps)).toEqual({ errors: { form: STALE } })
-    expect(await addCard(input(1, { phone: '010-7777-6666' }), deps)).toEqual({ errors: { form: STALE } })
-    expect(rows).toHaveLength(0)
-  })
-  it('같은 카드 ID 에 연락처 모양·이름 공백만 다름 → 두 번 누르기로 보고 ok', async () => {
-    const { deps, rows } = setup([], [cardEv(1, '초코')])
-    expect(await addCard(input(1, { petName: ' 초코 ', phone: '010 1234 5678' }), deps)).toBe('ok')
-    expect(rows).toHaveLength(0)
-  })
-  it('빈 연락처는 중복 검사에 닿기 전에 오류', async () => {
-    const { deps, rows } = setup([], [cardEv(1, '초코', '')])
-    expect(await addCard(input(2, { phone: '' }), deps)).toEqual({ errors: { phone: '전화번호를 숫자 10~11자리로 적어 주세요' } })
-    expect(rows).toHaveLength(0)
-  })
-})
-
-describe('resolveApplication', () => {
-  it('없는 신청 → not-found', async () => {
-    const { deps, rows } = setup([ap(1, '초코')])
-    expect(await resolveApplication(id(9), { type: 'exclude' }, deps)).toBe('not-found')
-    expect(rows).toHaveLength(0)
-  })
-  it('inbox 아닌 신청 → handled, 쓰지 않음', async () => {
-    const { deps, rows } = setup([ap(1, '초코')], [cardEv(1, '초코')]) // 자동으로 카드에 붙음
-    expect(await resolveApplication(id(1), { type: 'exclude' }, deps)).toBe('handled')
-    expect(rows).toHaveLength(0)
-  })
-  it('exclude → 제외 한 줄', async () => {
-    const { deps, rows } = setup([ap(1, '초코')])
-    expect(await resolveApplication(id(1), { type: 'exclude' }, deps)).toBe('ok')
-    expect(rows).toEqual([['2026-12-12 10:00:00', '제외', '', id(1), '', '', '', '', '', '', '']])
-  })
-  it('attach → 카드마다 신청 줄, 모르는 카드·빈 목록은 오류', async () => {
-    const { deps, rows } = setup([ap(1, '다른')], [cardEv(5, '초코'), cardEv(6, '보리', '010-9999-9999')])
-    expect(await resolveApplication(id(1), { type: 'attach', cardIds: [] }, deps)).toEqual({ errors: { cardIds: '붙일 카드를 골라 주세요' } })
-    expect(await resolveApplication(id(1), { type: 'attach', cardIds: [id(7)] }, deps)).toEqual({ errors: { cardIds: '붙일 카드를 골라 주세요' } })
-    expect(rows).toHaveLength(0)
-    expect(await resolveApplication(id(1), { type: 'attach', cardIds: [id(5), id(6)] }, deps)).toBe('ok')
+describe('addCustomer', () => {
+  it('정보 줄을 쓰고, 첫 방문 날짜가 있으면 방문 줄도 쓴다(연락처는 하이픈 모양)', async () => {
+    const { rows, deps } = setup()
+    expect(await addCustomer(input({ phone: '01099998888', breed: ' 푸들 ', date: '2026-12-10' }), deps)).toBe('ok')
     expect(rows).toEqual([
-      ['2026-12-12 10:00:00', '신청', id(5), id(1), '', '', '', '', '', '', ''],
-      ['2026-12-12 10:00:00', '신청', id(6), id(1), '', '', '', '', '', '', ''],
+      [AT, '정보', '010-9999-8888', '', '이둘', '콩이', '푸들', '', ''],
+      [AT, '방문', '010-9999-8888', 'VVVVVVVVV1', '', '', '', '2026-12-10', ''],
     ])
   })
-  it('new → 카드+신청', async () => {
-    const { deps, rows } = setup([ap(1, '초코')])
-    expect(await resolveApplication(id(1), { type: 'new', card: input(2) }, deps)).toBe('ok')
-    expect(kinds(rows)).toEqual(['카드', '신청'])
-    expect(rows[0][2]).toBe(id(2))
-    expect(rows[1].slice(2, 4)).toEqual([id(2), id(1)])
-  })
-  it('new 가 기존 카드와 같으면 Dup, 검증 오류는 errors', async () => {
-    const { deps, rows } = setup([ap(1, '다른')], [cardEv(5, '초코')])
-    expect(await resolveApplication(id(1), { type: 'new', card: input(2) }, deps)).toEqual({ duplicate: id(5) })
-    expect(await resolveApplication(id(1), { type: 'new', card: input(2, { petName: '' }) }, deps)).toEqual({
-      errors: { petName: '반려견 이름을 적어 주세요' },
+
+  it('연락처·성함·반려견 이름이 비었거나 날짜 모양이 틀리면 쓰지 않는다', async () => {
+    const { rows, deps } = setup()
+    const r = await addCustomer(input({ phone: '123', guardianName: ' ', petName: '', date: '12/10' }), deps)
+    expect(r).toEqual({
+      errors: {
+        phone: '전화번호를 숫자 9~11자리로 적어 주세요',
+        guardianName: '보호자 성함을 적어 주세요',
+        petName: '반려견 이름을 적어 주세요',
+        date: '날짜를 골라 주세요',
+      },
     })
-    expect(rows).toHaveLength(0)
+    expect(rows).toEqual([])
   })
-  it('split → 카드×2+신청×2, 같은 이름은 막는다', async () => {
-    const { deps, rows } = setup([ap(1, '초코,보리')])
-    const same = await resolveApplication(id(1), { type: 'split', cards: [input(2), input(3, { petName: ' 초코 ' })] }, deps)
-    expect(same).toEqual({ errors: { petName2: '두 반려견 이름이 같아요' } })
-    expect(rows).toHaveLength(0)
-    expect(await resolveApplication(id(1), { type: 'split', cards: [input(2), input(3, { petName: '보리' })] }, deps)).toBe('ok')
-    expect(kinds(rows)).toEqual(['카드', '카드', '신청', '신청'])
-    expect(new Set(rows.map((r) => r[0]))).toEqual(new Set(['2026-12-12 10:00:00']))
+
+  it('같은 연락처의 손님이 있으면 막는다. 숨긴 손님이면 숨긴 손님에서 찾게 안내한다', async () => {
+    const shown = setup([A1])
+    expect(await addCustomer(input({ phone: P }), shown.deps)).toEqual({
+      errors: { form: '같은 연락처의 손님이 이미 있어요. 리스트에서 찾아 주세요.' },
+    })
+    const hidden = setup([A1], [{ kind: '숨김', at: AT, phone: P }])
+    expect(await addCustomer(input({ phone: P }), hidden.deps)).toEqual({
+      errors: { form: "같은 연락처의 손님이 이미 있어요. 맨 아래 '숨긴 손님'에 있어요." },
+    })
+    expect([...shown.rows, ...hidden.rows]).toEqual([])
   })
-  it('split 의 두 카드 ID 가 같으면 쓰지 않고 새로고침 안내', async () => {
-    const { deps, rows } = setup([ap(1, '초코,보리')])
-    const r = await resolveApplication(id(1), { type: 'split', cards: [input(2), input(2, { petName: '보리' })] }, deps)
-    expect(r).toEqual({ errors: { form: STALE } })
-    expect(rows).toHaveLength(0)
+
+  it('정보 줄만 쓰이고 방문 줄이 실패한 뒤 다시 누르면 방문 줄만 더한다', async () => {
+    const info: ChartEvent = { kind: '정보', at: AT, phone: '010-9999-8888', guardianName: '이둘', petName: '콩이', breed: '' }
+    const { rows, deps } = setup([], [info])
+    expect(await addCustomer(input({ date: '2026-12-10' }), deps)).toBe('ok')
+    expect(rows).toEqual([[AT, '방문', '010-9999-8888', 'VVVVVVVVV1', '', '', '', '2026-12-10', '']])
   })
-  it('new·split 의 카드 ID 가 이미 다른 내용의 카드면 쓰지 않고 새로고침 안내(둘째는 form2)', async () => {
-    const { deps, rows } = setup([ap(1, '초코,보리')], [cardEv(2, '크림', '010-5555-4444')])
-    expect(await resolveApplication(id(1), { type: 'new', card: input(2) }, deps)).toEqual({ errors: { form: STALE } })
-    const r = await resolveApplication(id(1), { type: 'split', cards: [input(3), input(2, { petName: '보리' })] }, deps)
-    expect(r).toEqual({ errors: { form2: STALE } })
-    expect(rows).toHaveLength(0)
+
+  it('같은 값이라도 방문이 이미 있는 손님을 날짜와 함께 또 넣으면 막는다', async () => {
+    const info: ChartEvent = { kind: '정보', at: AT, phone: '010-9999-8888', guardianName: '이둘', petName: '콩이', breed: '' }
+    const visit: ChartEvent = { kind: '방문', at: AT, phone: '010-9999-8888', id: 'VVVVVVVVV0', date: '2026-12-01' }
+    const { rows, deps } = setup([], [info, visit])
+    expect(await addCustomer(input({ date: '2026-12-10' }), deps)).toEqual({
+      errors: { form: '같은 연락처의 손님이 이미 있어요. 리스트에서 찾아 주세요.' },
+    })
+    expect(rows).toEqual([])
   })
-  it('new: 카드 줄만 쓰이고 신청 줄이 실패한 뒤 다시 내면 신청 줄만 쓴다', async () => {
-    // 신청 이름 '초코,보리' 를 '초코' 로 고쳐 만든 카드라 자동으로 붙지 않아 신청은 아직 새로 온 신청에 있다.
-    const { deps, rows } = setup([ap(1, '초코,보리')], [cardEv(2, '초코')])
-    expect(await resolveApplication(id(1), { type: 'new', card: input(2) }, deps)).toBe('ok')
-    expect(rows).toEqual([['2026-12-12 10:00:00', '신청', id(2), id(1), '', '', '', '', '', '', '']])
+
+  it('9자리 지역번호(02-123-4567)도 받는다', async () => {
+    const { rows, deps } = setup([])
+    expect(await addCustomer(input({ phone: '021234567' }), deps)).toBe('ok')
+    expect(rows[0][2]).toBe('02-123-4567')
   })
-  it('split: 첫째 카드 줄만 남은 뒤 다시 내면 둘째 카드 줄과 신청 줄 둘을 쓴다', async () => {
-    const { deps, rows } = setup([ap(1, '초코,보리')], [cardEv(2, '초코')])
-    expect(await resolveApplication(id(1), { type: 'split', cards: [input(2), input(3, { petName: '보리' })] }, deps)).toBe('ok')
-    expect(kinds(rows)).toEqual(['카드', '신청', '신청'])
-    expect(rows[0][2]).toBe(id(3))
+
+  it('두 번 누르기(같은 방문 ID, 또는 같은 값의 정보 줄)는 쓰지 않고 성공', async () => {
+    const info: ChartEvent = { kind: '정보', at: AT, phone: '010-9999-8888', guardianName: '이둘', petName: '콩이', breed: '' }
+    const withVisit = setup([], [info, { kind: '방문', at: AT, phone: '010-9999-8888', id: 'VVVVVVVVV1', date: '2026-12-10' }])
+    expect(await addCustomer(input({ date: '2026-12-10' }), withVisit.deps)).toBe('ok')
+    const noVisit = setup([], [info])
+    expect(await addCustomer(input(), noVisit.deps)).toBe('ok')
+    expect([...withVisit.rows, ...noVisit.rows]).toEqual([])
   })
 })
 
-describe('addNote', () => {
-  const base = [cardEv(1, '초코')]
-  it('검증 문구와 1000자 경계', async () => {
-    const { deps, rows } = setup([], base)
-    expect(await addNote(id(1), id(2), '12/12', '내용', deps)).toEqual({ errors: { date: '날짜를 골라 주세요' } })
-    expect(await addNote(id(1), id(2), '2026-12-12', '  ', deps)).toEqual({ errors: { text: '메모를 적어 주세요' } })
-    expect(await addNote(id(1), id(2), '2026-12-12', 'a'.repeat(1001), deps)).toEqual({ errors: { text: '메모는 1000자까지 적을 수 있어요' } })
-    expect(rows).toHaveLength(0)
-    expect(await addNote(id(1), id(2), '2026-12-12', 'a'.repeat(1000), deps)).toBe('ok')
-    expect(rows).toHaveLength(1)
+describe('editInfo', () => {
+  it('세 값을 정보 줄로 쓴다. 지금 값과 같으면 쓰지 않는다', async () => {
+    const { rows, deps } = setup()
+    expect(await editInfo(KEY, { guardianName: '김하나', petName: '보리', breed: '푸들' }, deps)).toBe('ok')
+    expect(rows).toEqual([])
+    expect(await editInfo(KEY, { guardianName: ' 김하나 ', petName: '보리, 크림', breed: '' }, deps)).toBe('ok')
+    expect(rows).toEqual([[AT, '정보', P, '', '김하나', '보리, 크림', '', '', '']])
   })
-  it('없는 카드 → not-found', async () => {
-    const { deps } = setup([], base)
-    expect(await addNote(id(9), id(2), '2026-12-12', '내용', deps)).toBe('not-found')
-  })
-  it('같은 메모 ID(지운 것 포함)는 쓰지 않는다', async () => {
-    const events: ChartEvent[] = [
-      ...base,
-      { kind: '메모', at: '2026-12-02 10:00:00', cardId: id(1), noteId: id(2), date: '2026-12-02', text: 'a' },
-      { kind: '메모 지움', at: '2026-12-03 10:00:00', cardId: id(1), noteId: id(2) },
-    ]
-    const { deps, rows } = setup([], events)
-    expect(await addNote(id(1), id(2), '2026-12-12', '다시', deps)).toBe('ok')
-    expect(rows).toHaveLength(0)
+
+  it('반려견 이름은 비울 수 없고, 없는 손님은 not-found', async () => {
+    const { rows, deps } = setup()
+    expect(await editInfo(KEY, { guardianName: '', petName: ' ', breed: '' }, deps)).toEqual({ errors: { petName: '반려견 이름을 적어 주세요' } })
+    expect(await editInfo('01000000000', { guardianName: '', petName: '보리', breed: '' }, deps)).toBe('not-found')
+    expect(rows).toEqual([])
   })
 })
 
-describe('deleteNote', () => {
-  const memo: ChartEvent = { kind: '메모', at: '2026-12-02 10:00:00', cardId: id(1), noteId: id(2), date: '2026-12-02', text: 'a' }
-  it('상태별 결과', async () => {
-    let s = setup([], [cardEv(1, '초코'), memo])
-    expect(await deleteNote(id(1), id(3), s.deps)).toBe('not-found')
-    expect(await deleteNote(id(9), id(2), s.deps)).toBe('not-found')
-    expect(s.rows).toHaveLength(0)
-    expect(await deleteNote(id(1), id(2), s.deps)).toBe('ok')
-    expect(s.rows).toEqual([['2026-12-12 10:00:00', '메모 지움', id(1), '', id(2), '', '', '', '', '', '']])
-    s = setup([], [cardEv(1, '초코'), memo, { kind: '메모 지움', at: '2026-12-03 10:00:00', cardId: id(1), noteId: id(2) }])
-    expect(await deleteNote(id(1), id(2), s.deps)).toBe('ok')
-    expect(s.rows).toHaveLength(0)
+describe('방문', () => {
+  it('방문을 더하고, 같은 방문 ID 는 한 줄만', async () => {
+    const { rows, deps } = setup([A1], [{ kind: '방문', at: AT, phone: P, id: 'VVVVVVVVV1', date: '2026-12-02' }])
+    expect(await addVisit(KEY, 'VVVVVVVVV1', '2026-12-02', deps)).toBe('ok')
+    expect(await addVisit(KEY, 'VVVVVVVVV2', '2026-12-03', deps)).toBe('ok')
+    expect(rows).toEqual([[AT, '방문', P, 'VVVVVVVVV2', '', '', '', '2026-12-03', '']])
+    expect(await addVisit(KEY, 'VVVVVVVVV3', '', deps)).toEqual({ errors: { date: '날짜를 골라 주세요' } })
+    expect(await addVisit(KEY, 'bad', '2026-12-03', deps)).toEqual({ errors: { form: '다시 시도해 주세요.' } })
+  })
+
+  it('같은 방문 ID 인데 날짜가 다르면(옛 화면의 ID) 조용히 넘기지 않고 새로고침을 안내한다', async () => {
+    const { rows, deps } = setup([A1], [{ kind: '방문', at: AT, phone: P, id: 'VVVVVVVVV1', date: '2026-12-02' }])
+    expect(await addVisit(KEY, 'VVVVVVVVV1', '2026-12-09', deps)).toEqual({ errors: { form: STALE } })
+    expect(rows).toEqual([])
+  })
+
+  it('취소·되돌리기는 그 손님의 방문만, 이미 그 상태면 쓰지 않는다', async () => {
+    const { rows, deps } = setup([A1], [{ kind: '취소', at: AT, phone: P, id: 'AAAAAAAAA1' }])
+    expect(await setVisitCancelled(KEY, 'AAAAAAAAA1', true, deps)).toBe('ok')
+    expect(rows).toEqual([])
+    expect(await setVisitCancelled(KEY, 'AAAAAAAAA1', false, deps)).toBe('ok')
+    expect(rows).toEqual([[AT, '취소 되돌림', P, 'AAAAAAAAA1', '', '', '', '', '']])
+    expect(await setVisitCancelled(KEY, 'ZZZZZZZZZ1', true, deps)).toBe('not-found')
   })
 })
 
-describe('detachApplication·restoreApplication', () => {
-  it('detach: 붙은 카드만 뗀다', async () => {
-    const { deps, rows } = setup([ap(1, '초코')], [cardEv(5, '초코')])
-    expect(await detachApplication(id(6), id(1), deps)).toBe('not-attached')
-    expect(rows).toHaveLength(0)
-    expect(await detachApplication(id(5), id(1), deps)).toBe('ok')
-    expect(rows).toEqual([['2026-12-12 10:00:00', '신청 뗌', id(5), id(1), '', '', '', '', '', '', '']])
+describe('메모', () => {
+  const memo = (id: string): ChartEvent => ({ kind: '메모', at: AT, phone: P, id, date: '2026-12-01', text: '예민해요' })
+
+  it('메모를 쓰고, 같은 메모 ID 는 한 줄만. 내용이 비면 쓰지 않는다', async () => {
+    const { rows, deps } = setup([A1], [memo('NNNNNNNNN1')])
+    expect(await addNote(KEY, 'NNNNNNNNN1', '2026-12-01', '예민해요', deps)).toBe('ok')
+    expect(await addNote(KEY, 'NNNNNNNNN2', '2026-12-02', ' 귀 조심 ', deps)).toBe('ok')
+    expect(rows).toEqual([[AT, '메모', P, 'NNNNNNNNN2', '', '', '', '2026-12-02', '귀 조심']])
+    expect(await addNote(KEY, 'NNNNNNNNN3', '2026-12-02', ' ', deps)).toEqual({ errors: { text: '메모를 적어 주세요' } })
+    expect(await addNote('01000000000', 'NNNNNNNNN4', '2026-12-02', '메모', deps)).toBe('not-found')
   })
-  it('restore: 제외된 신청만 되돌린다', async () => {
-    let s = setup([ap(1, '초코')])
-    expect(await restoreApplication(id(1), s.deps)).toBe('not-excluded')
-    expect(s.rows).toHaveLength(0)
-    s = setup([ap(1, '초코')], [{ kind: '제외', at: '2026-12-02 10:00:00', applyId: id(1) }])
-    expect(await restoreApplication(id(1), s.deps)).toBe('ok')
-    expect(s.rows).toEqual([['2026-12-12 10:00:00', '제외 취소', '', id(1), '', '', '', '', '', '', '']])
+
+  it('같은 메모 ID 인데 내용이 다르거나 지운 메모면(옛 화면의 ID) 새로고침을 안내한다', async () => {
+    const { rows, deps } = setup([A1], [memo('NNNNNNNNN1'), memo('NNNNNNNNN2'), { kind: '메모 지움', at: AT, phone: P, id: 'NNNNNNNNN2' }])
+    expect(await addNote(KEY, 'NNNNNNNNN1', '2026-12-01', '다른 메모', deps)).toEqual({ errors: { form: STALE } })
+    expect(await addNote(KEY, 'NNNNNNNNN2', '2026-12-01', '예민해요', deps)).toEqual({ errors: { form: STALE } })
+    expect(rows).toEqual([])
+  })
+
+  it('지우기는 한 번만 쓴다. 이미 지운 메모는 쓰지 않고 성공, 모르는 메모는 not-found', async () => {
+    const { rows, deps } = setup([A1], [memo('NNNNNNNNN1'), memo('NNNNNNNNN2'), { kind: '메모 지움', at: AT, phone: P, id: 'NNNNNNNNN2' }])
+    expect(await deleteNote(KEY, 'NNNNNNNNN2', deps)).toBe('ok')
+    expect(await deleteNote(KEY, 'NNNNNNNNN1', deps)).toBe('ok')
+    expect(await deleteNote(KEY, 'NNNNNNNNN9', deps)).toBe('not-found')
+    expect(rows).toEqual([[AT, '메모 지움', P, 'NNNNNNNNN1', '', '', '', '', '']])
   })
 })
 
-describe('시트 실패', () => {
-  it('read 가 던진 Error(sheets) 를 그대로 던진다', async () => {
-    const deps = { read: async () => { throw new Error('sheets') }, append: vi.fn() }
-    await expect(addCard(input(1), deps)).rejects.toThrow('sheets')
-    await expect(resolveApplication(id(1), { type: 'exclude' }, deps)).rejects.toThrow('sheets')
-    expect(deps.append).not.toHaveBeenCalled()
+describe('setHidden', () => {
+  it('숨기고 되돌린다. 이미 그 상태면 쓰지 않는다', async () => {
+    const { rows, deps } = setup()
+    expect(await setHidden(KEY, false, deps)).toBe('ok')
+    expect(await setHidden(KEY, true, deps)).toBe('ok')
+    expect(await setHidden('01000000000', true, deps)).toBe('not-found')
+    expect(rows).toEqual([[AT, '숨김', P, '', '', '', '', '', '']])
+  })
+
+  it("연락처가 없는 신청의 손님은 연락처 칸에 'id:신청 ID' 를 적는다", async () => {
+    const lone: Applicant = { ...A1, applyId: 'AAAAAAAAA2', phone: '' }
+    const { rows, deps } = setup([lone])
+    expect(await setHidden('id:AAAAAAAAA2', true, deps)).toBe('ok')
+    expect(rows[0][2]).toBe('id:AAAAAAAAA2')
+  })
+
+  it('하이픈 모양으로 바꾸면 숫자가 달라지는 연락처(12자리 등)는 숫자 그대로 적어 같은 손님에 붙는다', async () => {
+    const odd: Applicant = { ...A1, applyId: 'AAAAAAAAA3', phone: '010 1234 56789' }
+    const { rows, deps } = setup([odd])
+    expect(await setHidden('010123456789', true, deps)).toBe('ok')
+    expect(rows[0][2]).toBe('010123456789')
   })
 })
