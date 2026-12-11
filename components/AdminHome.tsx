@@ -8,6 +8,7 @@ import { cancelConsentAction, resendConsentMailAction } from '../app/admin/actio
 import type { Applicant } from '../lib/applicants'
 import styles from './Admin.module.css'
 import { CopyLink, SignHere } from './ConsentCreate'
+import { SearchField } from './SearchField'
 
 export interface ConsentItem {
   id: string
@@ -109,18 +110,9 @@ export function AdminHome({
           <p className={styles.muted}>구글 시트를 불러오지 못했어요. 잠시 뒤 새로고침해 주세요.</p>
         ) : (
           <>
-            <label className={styles.label} htmlFor="applicant-search">
-              이름·전화번호 검색
-            </label>
-            <input
-              id="applicant-search"
-              className={styles.input}
-              type="search"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-            />
+            <SearchField id="applicant-search" label="이름·전화번호로 검색" placeholder="예: 홍길동, 5678" value={query} onChange={setQuery} />
             {shown.length === 0 ? (
-              <p className={styles.muted}>{applicants.length === 0 ? '아직 신청서가 없어요.' : '검색 결과가 없어요.'}</p>
+              <p className={styles.muted}>{applicants.length === 0 ? '아직 신청서가 없어요.' : '검색 결과가 없어요. 전화번호 뒷자리로도 찾아보세요.'}</p>
             ) : (
               <ul className={`${styles.list} ${styles.scroll}`}>
                 {shown.slice(0, 100).map((a) => (

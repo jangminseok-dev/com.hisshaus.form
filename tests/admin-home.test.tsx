@@ -56,7 +56,7 @@ describe('AdminHome 시트 읽기 실패', () => {
     expect(screen.getAllByText(READ_FAIL)).toHaveLength(1)
     expect(screen.getByText(/일반 미용 · 김하나/)).toBeTruthy()
     expect(screen.getByRole('link', { name: '신청서 없이 동의서 만들기' })).toBeTruthy()
-    expect(screen.queryByLabelText('이름·전화번호 검색')).toBeNull()
+    expect(screen.queryByLabelText('이름·전화번호로 검색')).toBeNull()
   })
 
   it('최근 동의서를 못 읽으면 그 자리에 문구가 뜨고 신청 목록은 그대로 그려진다', () => {

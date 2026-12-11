@@ -30,7 +30,7 @@ test('신청이 새로 온 신청에 뜨고, 새 카드로 만들면 같은 연�
   await expect(page.getByRole('heading', { level: 1, name: '손님 차트' })).toBeVisible()
   await expect(page.getByText('새로 온 신청 (1)')).toBeVisible()
 
-  await page.getByRole('link', { name: '정하기' }).click()
+  await page.getByRole('link', { name: '차트에 올리기' }).click()
   await page.getByRole('button', { name: '새 카드 만들기' }).click()
   await expect(page.getByLabel('반려견 이름', { exact: true })).toHaveValue('크림')
   await page.getByRole('button', { name: '저장' }).click()
@@ -110,7 +110,7 @@ test('올리지 않은 신청은 다시 올리면 새로 온 신청으로, 카�
   await expect(page.getByText('새로 온 신청 (2)')).toBeVisible()
 
   // 크림: 올리지 않기 → 다시 올리기
-  await inboxRow(page, '크림').getByRole('link', { name: '정하기' }).click()
+  await inboxRow(page, '크림').getByRole('link', { name: '차트에 올리기' }).click()
   await page.getByRole('button', { name: '차트에 올리지 않기' }).click()
   await page.getByRole('button', { name: '저장' }).click()
   await expect(page.getByText('새로 온 신청 (1)')).toBeVisible()
@@ -121,7 +121,7 @@ test('올리지 않은 신청은 다시 올리면 새로 온 신청으로, 카�
   await expect(page.locator('[data-excluded]')).toHaveCount(0)
 
   // 보리: 새 카드 → 카드에서 떼기
-  await inboxRow(page, '보리').getByRole('link', { name: '정하기' }).click()
+  await inboxRow(page, '보리').getByRole('link', { name: '차트에 올리기' }).click()
   await page.getByRole('button', { name: '새 카드 만들기' }).click()
   await page.getByRole('button', { name: '저장' }).click()
   await expect(page.getByText('새로 온 신청 (1)')).toBeVisible()

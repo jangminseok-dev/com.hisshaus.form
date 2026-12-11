@@ -41,6 +41,48 @@
   font-size: 17px;
 }
 
+/* 검색창: 라벨은 제목보다 작고 흐리게, 칸은 돋보기로 목록 카드와 구분한다 */
+.search {
+  display: grid;
+  gap: 8px;
+}
+
+.searchLabel {
+  color: var(--mute);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.searchBox {
+  position: relative;
+}
+
+.searchIcon {
+  position: absolute;
+  top: 50%;
+  left: 14px;
+  transform: translateY(-50%);
+  color: var(--mute);
+  pointer-events: none;
+}
+
+.input.searchInput {
+  min-height: 48px;
+  padding-left: 44px;
+  border-color: color-mix(in srgb, var(--ink) 28%, transparent);
+}
+
+.searchInput::placeholder {
+  color: var(--mute);
+  opacity: 1;
+}
+
+/* 크롬의 파란 지우기 단추를 화면 색에 맞춘다(사파리는 원래 회색) */
+.searchInput::-webkit-search-cancel-button {
+  filter: grayscale(1);
+  opacity: 0.6;
+}
+
 .input:focus-visible {
   outline: 2px solid var(--ink);
   outline-offset: 2px;

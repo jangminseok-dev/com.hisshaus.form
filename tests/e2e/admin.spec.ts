@@ -89,9 +89,10 @@ test('신청서를 골라 일반 미용 동의서를 만들면 링크가 나오�
   // 목록에 방금 낸 신청이 보이고, 검색으로 거를 수 있다.
   const item = page.getByRole('link', { name: new RegExp(GUARDIAN) })
   await expect(item).toBeVisible()
-  await page.getByLabel('이름·전화번호 검색').fill('없는이름')
+  await page.getByLabel('이름·전화번호로 검색').fill('없는이름')
   await expect(item).toHaveCount(0)
-  await page.getByLabel('이름·전화번호 검색').fill(GUARDIAN)
+  await expect(page.getByText('검색 결과가 없어요. 전화번호 뒷자리로도 찾아보세요.')).toBeVisible()
+  await page.getByLabel('이름·전화번호로 검색').fill(GUARDIAN)
   await item.click()
 
   // 보호자 정보는 신청서 값으로 채워져 있다. 묶음을 안 고르면 막힌다.

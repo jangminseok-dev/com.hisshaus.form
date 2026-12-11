@@ -6,6 +6,7 @@ import { useActionState, useState } from 'react'
 import { addCardAction, type ChartState, resolveAction } from '../app/admin/chart/actions'
 import type { Applicant } from '../lib/applicants'
 import styles from './Admin.module.css'
+import { SearchField } from './SearchField'
 
 /** 붙이기에서 고를 카드 한 장. same 은 신청과 같은 전화번호. */
 export interface CardOption {
@@ -80,7 +81,7 @@ function Footer({ state, pending }: { state: ChartState; pending: boolean }) {
 type Values = { petName: string; breed: string; guardianName: string; phone: string; petName2: string; breed2: string }
 
 /**
- * 차트에 추가. applicant 가 없으면 직접 추가(카톡·전화 손님), 있으면 새로 온 신청 정하기(네 동작 중 하나).
+ * 차트에 추가. applicant 가 없으면 직접 추가(카톡·전화 손님), 있으면 새로 온 신청을 차트에 올리기(네 동작 중 하나).
  * 카드 ID 두 개는 서버 화면이 만들어 넘긴다(새 카드는 첫째, 두 마리로 나누기는 둘 다). 칸은 제어 컴포넌트라 저장이 실패해도 남는다.
  */
 export function ChartNew({ applicant, cards, ids }: { applicant: Applicant | null; cards: CardOption[]; ids: [string, string] }) {
@@ -147,12 +148,14 @@ export function ChartNew({ applicant, cards, ids }: { applicant: Applicant | nul
 
   return (
     <div className={styles.screen}>
-      <h1 className={styles.title}>새로 온 신청 정하기</h1>
+      <h1 className={styles.title}>차트에 올리기</h1>
       <ul className={styles.list}>
         <li className={styles.item}>
-          <span>보호자 {[applicant.guardianName, applicant.phone].filter(Boolean).join(' · ')}</span>
-          <span>반려견 {[applicant.petName, applicant.breed].filter(Boolean).join(' · ')}</span>
-          <span className={styles.muted}>{applicant.receivedAt.slice(0, 10)} 접수</span>
+          <span>날짜: {applicant.receivedAt.slice(0, 10)}</span>
+          <span>이름: {applicant.guardianName || '(이름 없음)'}</span>
+          <span>반려견 이름: {applicant.petName}</span>
+          {applicant.breed && <span>견종: {applicant.breed}</span>}
+          {applicant.phone && <span>연락처: {applicant.phone}</span>}
         </li>
       </ul>
       <div className={`${styles.chips} ${styles.section}`} role="group" aria-label="정하는 방법">
@@ -178,10 +181,7 @@ export function ChartNew({ applicant, cards, ids }: { applicant: Applicant | nul
                   <ul className={styles.list}>{same.map(box)}</ul>
                 </>
               )}
-              <label className={styles.label} htmlFor="c-search">
-                다른 카드 찾기
-              </label>
-              <input id="c-search" className={styles.input} type="search" value={query} onChange={(e) => setQuery(e.target.value)} />
+              <SearchField id="c-search" label="다른 카드 찾기" placeholder="예: 홍길동, 5678" value={query} onChange={setQuery} />
               {others.length > 0 && <ul className={styles.list}>{others.map(box)}</ul>}
               {errors.cardIds && <p className={styles.error}>{errors.cardIds}</p>}
             </>

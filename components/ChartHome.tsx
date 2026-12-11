@@ -8,6 +8,7 @@ import { restoreAction } from '../app/admin/chart/actions'
 import type { Applicant } from '../lib/applicants'
 import { petTitle } from '../lib/chart'
 import styles from './Admin.module.css'
+import { SearchField } from './SearchField'
 
 /** 목록 한 줄에 보이는 카드 값. memo 는 최근 메모 앞 40자. */
 export interface CardRow {
@@ -38,8 +39,17 @@ export function ChartSheetError({ title }: { title: string }) {
 /** 'YYYY-MM-DD…' → 'MM/DD' */
 const monthDay = (s: string) => s.slice(5, 10).replace('-', '/')
 
-const applicantLine = (a: Applicant) =>
-  `${monthDay(a.receivedAt)} ${[a.guardianName || '(이름 없음)', a.petName, a.phone].filter(Boolean).join(' · ')}`
+/** 신청 한 건을 '날짜: … / 이름: … / 반려견 이름: … / 연락처: …' 줄로. 반려견 이름은 보호자가 적은 그대로. */
+function ApplicantLines({ a }: { a: Applicant }) {
+  return (
+    <>
+      <span>날짜: {monthDay(a.receivedAt)}</span>
+      <span>이름: {a.guardianName || '(이름 없음)'}</span>
+      <span>반려견 이름: {a.petName}</span>
+      {a.phone && <span>연락처: {a.phone}</span>}
+    </>
+  )
+}
 
 /** 손님 차트 목록: 검색, 새로 온 신청, 반려견 카드, 올리지 않은 신청. */
 export function ChartHome({
@@ -83,17 +93,8 @@ export function ChartHome({
         </p>
       )}
       <div className={styles.form}>
-        <label className={styles.label} htmlFor="chart-search">
-          이름·전화번호 검색
-        </label>
-        <input
-          id="chart-search"
-          className={styles.input}
-          type="search"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-        />
-        <Link className={styles.primary} href="/admin/chart/new">
+        <SearchField id="chart-search" label="이름·전화번호로 검색" placeholder="예: 홍길동, 5678" value={query} onChange={setQuery} />
+        <Link className={styles.secondary} href="/admin/chart/new">
           + 직접 추가
         </Link>
       </div>
@@ -105,10 +106,10 @@ export function ChartHome({
           <ul className={styles.list}>
             {shownInbox.map((a) => (
               <li key={a.applyId} className={styles.item} data-inbox={a.applyId}>
-                <span>{applicantLine(a)}</span>
+                <ApplicantLines a={a} />
                 <div className={styles.row}>
                   <Link className={styles.small} href={`/admin/chart/new?apply=${a.applyId}`}>
-                    정하기
+                    차트에 올리기
                   </Link>
                 </div>
               </li>
@@ -120,7 +121,7 @@ export function ChartHome({
       <section className={styles.section}>
         <h2 className={styles.heading}>반려견</h2>
         {shownCards.length === 0 ? (
-          <p className={styles.muted}>{cards.length === 0 ? '아직 카드가 없어요.' : '검색 결과가 없어요.'}</p>
+          <p className={styles.muted}>{cards.length === 0 ? '아직 카드가 없어요.' : "검색 결과가 없어요. 처음 오신 손님이면 '직접 추가'로 카드를 만들어 주세요."}</p>
         ) : (
           <ul className={styles.list}>
             {shownCards.map((c) => (
@@ -146,7 +147,7 @@ export function ChartHome({
           <ul className={styles.list}>
             {excluded.map((a) => (
               <li key={a.applyId} className={styles.item} data-excluded={a.applyId}>
-                <span>{applicantLine(a)}</span>
+                <ApplicantLines a={a} />
                 <div className={styles.row}>
                   <button className={styles.small} type="button" disabled={pending} onClick={() => restore(a.applyId)}>
                     다시 올리기
